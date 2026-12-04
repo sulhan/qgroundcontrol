@@ -1,0 +1,8 @@
+<RCC>
+    <qresource prefix="/Custom/qml">
+        <file alias="QGroundControl/FlyView/FlyViewCustomLayer.qml">src/FlyView/FlyViewCustomLayer.qml</file>
+    </qresource>
+    <qresource prefix="/json">
+        <file alias="AgriSpray.SettingsGroup.json">res/json/AgriSpray.SettingsGroup.json</file>
+    </qresource>
+</RCC>
