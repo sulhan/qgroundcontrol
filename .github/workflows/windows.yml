@@ -223,6 +223,7 @@ jobs:
           type: exe
 
       - name: Attest and Upload
+        continue-on-error: true
         if: matrix.build_type == 'Release'
         uses: ./.github/actions/attest-and-upload
         with:
