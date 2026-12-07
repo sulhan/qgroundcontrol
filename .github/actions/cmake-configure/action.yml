@@ -64,11 +64,15 @@ runs:
         else
           echo "::warning::venv python not found at $VENV_PYTHON; CMake will pick system python (may lack jinja2)"
         fi
+        BUILD_TYPE="${INPUTS_BUILD_TYPE:-Release}"
+
+        echo "Build Type: ${BUILD_TYPE}"
+
         ARGS=(configure
           --source-dir "${INPUTS_SOURCE_DIR}"
           --build-dir "${INPUTS_BUILD_DIR}"
           --generator "${INPUTS_GENERATOR}"
-          --build-type "${INPUTS_BUILD_TYPE}"
+          --build-type "${BUILD_TYPE}"
         )
         [[ "${INPUTS_TESTING}" == "true" ]] && ARGS+=(--testing)
         [[ "${INPUTS_COVERAGE}" == "true" ]] && ARGS+=(--coverage)
