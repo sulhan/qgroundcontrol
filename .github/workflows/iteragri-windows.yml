@@ -1,0 +1,157 @@
+# Iteragri - Windows (AMD64) build: Iteragri.exe + Iteragri-installer-AMD64.exe
+#
+# The stock .github/workflows/windows.yml of QGroundControl hard-codes the names
+# QGroundControl.exe / QGroundControl-installer-*.exe in its verify and upload
+# steps. With QGC_APP_NAME = "Iteragri" CMake produces Iteragri.exe, so those
+# steps fail even though compilation succeeded. This workflow is the same build
+# (same composite actions, same Qt/GStreamer setup) with the correct names.
+# Disable the stock "Windows" workflow in the Actions tab of your fork.
+
+name: Iteragri Windows
+
+on:
+  push:
+    branches:
+      - q_agri
+      - master
+      - 'Stable*'
+    tags:
+      - 'v*'
+    paths-ignore:
+      - 'docs/**'
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'Build type'
+        required: false
+        default: 'Release'
+        type: choice
+        options:
+          - Release
+          - Debug
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  AQT_SOURCE: 'git+https://github.com/miurahr/aqtinstall.git@8d961e61720b3c06583517fbc68d57ec0a4e9f95'
+  APP_NAME: Iteragri
+
+jobs:
+  build:
+    name: Iteragri Windows AMD64 ${{ inputs.build_type || 'Release' }}
+    runs-on: windows-2022
+    timeout-minutes: 150
+
+    env:
+      BUILD_TYPE: ${{ inputs.build_type || 'Release' }}
+      QT_HOST: windows
+      QT_ARCH: win64_msvc2022_64
+
+    defaults:
+      run:
+        shell: cmd
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check custom overlay
+        shell: bash
+        run: |
+          test -f custom/CMakeLists.txt || { echo "::error::custom/ folder not found in the repository root"; exit 1; }
+          grep -q 'QGC_APP_NAME *"'"${APP_NAME}"'"' custom/cmake/CustomOverrides.cmake \
+            || { echo "::error::QGC_APP_NAME in custom/cmake/CustomOverrides.cmake is not ${APP_NAME}; update APP_NAME in this workflow"; exit 1; }
+
+      - name: Build Setup
+        id: build-setup
+        uses: ./.github/actions/build-setup
+        with:
+          qt-host: ${{ env.QT_HOST }}
+          qt-arch: ${{ env.QT_ARCH }}
+          aqt-source: ${{ env.AQT_SOURCE }}
+          build-type: ${{ env.BUILD_TYPE }}
+
+      - name: Configure
+        uses: ./.github/actions/cmake-configure
+        with:
+          build-dir: ${{ runner.temp }}/build
+          build-type: ${{ env.BUILD_TYPE }}
+          extra-args: >-
+            -DQGC_ENABLE_GST_VIDEOSTREAMING=ON
+
+      - name: Resolve GStreamer root
+        id: gst-root
+        shell: bash
+        run: |
+          python3 "${GITHUB_WORKSPACE}/.github/scripts/cmake_helper.py" cache-var \
+            --build-dir "${RUNNER_TEMP}/build" \
+            --name GStreamer_ROOT_DIR \
+            --required \
+            --output-key gst_root
+
+      - name: Add GStreamer to PATH
+        shell: bash
+        run: echo "${GST_ROOT}/bin" >> "$GITHUB_PATH"
+        env:
+          GST_ROOT: ${{ steps.gst-root.outputs.gst_root }}
+
+      - name: Build
+        uses: ./.github/actions/cmake-build
+        with:
+          build-dir: ${{ runner.temp }}/build
+          build-type: ${{ env.BUILD_TYPE }}
+
+      - name: Verify executable (boot test)
+        if: env.BUILD_TYPE == 'Release'
+        uses: ./.github/actions/verify-executable
+        with:
+          binary-path: ${{ runner.temp }}/build/${{ env.BUILD_TYPE }}/${{ env.APP_NAME }}.exe
+          type: exe
+          build-dir: ${{ runner.temp }}/build
+
+      - name: Create installer
+        uses: ./.github/actions/cmake-install
+        with:
+          build-dir: ${{ runner.temp }}\build
+          build-type: ${{ env.BUILD_TYPE }}
+
+      - name: Install and verify installer
+        if: env.BUILD_TYPE == 'Release'
+        shell: pwsh
+        run: |
+          $buildDir = "${{ runner.temp }}\build"
+          $installerExe = Get-ChildItem -Path $buildDir -Filter "${{ env.APP_NAME }}-installer*.exe" | Select-Object -First 1
+          if (-not $installerExe) {
+            Write-Error "Installer not found in $buildDir"
+            Get-ChildItem -Path $buildDir -Filter "*.exe" | Select-Object FullName
+            exit 1
+          }
+          "INSTALLER_PATH=$($installerExe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $installDir = "${{ runner.temp }}\iteragri-install-test"
+          Write-Host "Installing $($installerExe.Name) to $installDir"
+          Start-Process -FilePath $installerExe.FullName -ArgumentList "/S", "/D=$installDir" -Wait -NoNewWindow
+          $binary = Join-Path $installDir "bin\${{ env.APP_NAME }}.exe"
+          if (-not (Test-Path $binary)) {
+            Write-Error "${{ env.APP_NAME }}.exe not found at $binary after install"
+            Get-ChildItem -Path $installDir -Recurse | Select-Object FullName
+            exit 1
+          }
+          Write-Host "Installed OK: $binary"
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.APP_NAME }}-installer-AMD64
+          path: ${{ env.INSTALLER_PATH || format('{0}/build/{1}-installer-AMD64.exe', runner.temp, env.APP_NAME) }}
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error
