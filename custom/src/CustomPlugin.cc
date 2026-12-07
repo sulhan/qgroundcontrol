@@ -4,6 +4,7 @@
 #include "AppSettings.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMAVLink.h"
+#include "QGCPalette.h"
 #include "SprayComplexItem.h"
 #include "SprayPlanCreator.h"
 
@@ -14,6 +15,14 @@
 QGC_LOGGING_CATEGORY(CustomLog, "Custom.CustomPlugin")
 
 Q_APPLICATION_STATIC(CustomPlugin, _customPluginInstance);
+
+namespace {
+#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
+constexpr uint kDefaultUiScalePercent = 75;   // mobile platform base font is 14 pt
+#else
+constexpr uint kDefaultUiScalePercent = 85;
+#endif
+}
 
 CustomOptions::CustomOptions(CustomPlugin *plugin, QObject *parent)
     : QGCOptions(parent)
@@ -53,6 +62,61 @@ void CustomPlugin::adjustSettingMetaData(const QString &settingsGroup, FactMetaD
         } else if (metaData.name() == AppSettings::offlineEditingVehicleClassName) {
             metaData.setRawDefaultValue(QGCMAVLink::VehicleClassMultiRotor);
             userVisible = false;
+        } else if (metaData.name() == AppSettings::uiScalePercentName) {
+            // Compact UI: fonts, icons, toolbars and menus all scale from this value, leaving
+            // more room for the map. Still adjustable in Settings > General > UI Scaling.
+            metaData.setRawDefaultValue(kDefaultUiScalePercent);
+        }
+    }
+}
+
+/*===========================================================================*/
+// Light blue theme (default "Outdoor"/light scheme) and a matching navy dark scheme
+
+namespace {
+
+struct PaletteEntry {
+    const char *name;
+    const char *lightDisabled;
+    const char *lightEnabled;
+    const char *darkDisabled;
+    const char *darkEnabled;
+};
+
+constexpr PaletteEntry kPalette[] = {
+    // name                   light disabled light enabled  dark disabled  dark enabled
+    { "window",              "#eaf6fc",     "#eaf6fc",     "#0f2a3b",     "#0f2a3b" },
+    { "windowTransparent",   "#cceaf6fc",   "#cceaf6fc",   "#cc0f2a3b",   "#cc0f2a3b" },
+    { "windowShadeLight",    "#9bbfd0",     "#86b2c6",     "#4f7489",     "#5e8399" },
+    { "windowShade",         "#d3ecf8",     "#d3ecf8",     "#17394e",     "#17394e" },
+    { "windowShadeDark",     "#bfe2f2",     "#bfe2f2",     "#0b2232",     "#0b2232" },
+    { "text",                "#8aa4b4",     "#0d3b53",     "#6f8c9e",     "#ffffff" },
+    { "button",              "#ffffff",     "#ffffff",     "#3b5d72",     "#23506a" },
+    { "buttonBorder",        "#9bbfd0",     "#2aa5d6",     "#4f7489",     "#4ec0e0" },
+    { "buttonText",          "#8aa4b4",     "#0d3b53",     "#8fa9b9",     "#ffffff" },
+    { "buttonHighlight",     "#dcf0f9",     "#2aa5d6",     "#1b3f55",     "#2aa5d6" },
+    { "buttonHighlightText", "#2c2c2c",     "#ffffff",     "#2c2c2c",     "#ffffff" },
+    { "primaryButton",       "#9bbfd0",     "#4ec0e0",     "#4f7489",     "#4ec0e0" },
+    { "primaryButtonText",   "#2c2c2c",     "#0d3b53",     "#2c2c2c",     "#0d3b53" },
+    { "toolbarBackground",   "#f2eaf6fc",   "#f2eaf6fc",   "#f20f2a3b",   "#f20f2a3b" },
+    { "groupBorder",         "#b3ddf0",     "#4ec0e0",     "#4f7489",     "#4f7489" },
+    { "missionItemEditor",   "#9bbfd0",     "#d6effa",     "#4f7489",     "#1e4a63" },
+    { "toolStripHoverColor", "#9bbfd0",     "#9fd8ee",     "#4f7489",     "#2a5d7a" },
+    { "brandingBlue",        "#4ec0e0",     "#4ec0e0",     "#4ec0e0",     "#4ec0e0" },
+    { "brandingPurple",      "#2e8fb8",     "#2e8fb8",     "#2e8fb8",     "#2e8fb8" },
+};
+
+} // namespace
+
+void CustomPlugin::paletteOverride(const QString &colorName, QGCPalette::PaletteColorInfo_t &colorInfo)
+{
+    for (const PaletteEntry &entry : kPalette) {
+        if (colorName == QLatin1String(entry.name)) {
+            colorInfo[QGCPalette::Light][QGCPalette::ColorGroupDisabled] = QColor::fromString(QLatin1StringView(entry.lightDisabled));
+            colorInfo[QGCPalette::Light][QGCPalette::ColorGroupEnabled]  = QColor::fromString(QLatin1StringView(entry.lightEnabled));
+            colorInfo[QGCPalette::Dark][QGCPalette::ColorGroupDisabled]  = QColor::fromString(QLatin1StringView(entry.darkDisabled));
+            colorInfo[QGCPalette::Dark][QGCPalette::ColorGroupEnabled]   = QColor::fromString(QLatin1StringView(entry.darkEnabled));
+            return;
         }
     }
 }
@@ -73,7 +137,7 @@ QQmlApplicationEngine *CustomPlugin::createQmlApplicationEngine(QObject *parent)
     return _qmlEngine;
 }
 
-/*void CustomPlugin::destroyQmlApplicationEngine(QQmlApplicationEngine *qmlEngine)
+void CustomPlugin::destroyQmlApplicationEngine(QQmlApplicationEngine *qmlEngine)
 {
     if (qmlEngine && (qmlEngine == _qmlEngine)) {
         qmlEngine->removeUrlInterceptor(_urlInterceptor);
@@ -83,22 +147,7 @@ QQmlApplicationEngine *CustomPlugin::createQmlApplicationEngine(QObject *parent)
     }
 
     QGCCorePlugin::destroyQmlApplicationEngine(qmlEngine);
-}*/
-
-void CustomPlugin::destroyQmlApplicationEngine(QQmlApplicationEngine *qmlEngine)
-{
-    if (qmlEngine && (qmlEngine == _qmlEngine)) {
-        if (_urlInterceptor) {
-            qmlEngine->removeUrlInterceptor(_urlInterceptor);
-            delete _urlInterceptor;
-            _urlInterceptor = nullptr;
-        }
-
-        _qmlEngine = nullptr;
-    }
 }
-
-////
 
 bool CustomPlugin::mavlinkMessage(Vehicle *vehicle, LinkInterface *link, const mavlink_message_t &message)
 {

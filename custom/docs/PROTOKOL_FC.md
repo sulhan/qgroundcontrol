@@ -1,6 +1,6 @@
 # Protokol GCS ↔ FC (script Lua agri)
 
-Dokumen ini adalah kontrak antara AgriGCS (QGroundControl custom) dan script Lua di flight controller ArduPilot.
+Dokumen ini adalah kontrak antara Iteragri (QGroundControl custom) dan script Lua di flight controller ArduPilot.
 Sumber kebenaran di sisi GCS: `src/Agri/AgriProtocol.h`. Kalau salah satu diubah, ubah keduanya.
 
 ## 1. Telemetri FC → GCS

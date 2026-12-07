@@ -3,7 +3,28 @@
 # Place this folder as <qgc-source>/custom (QGC picks it up automatically).
 # ============================================================================
 
-message(STATUS "QGC: Adding Agri custom plugin")
+message(STATUS "QGC: Adding Iteragri custom plugin")
+
+# ----------------------------------------------------------------------------
+# Android: overlay custom/android (launcher icons, splash) on the stock package
+# template in the build tree, so the QGC source tree stays untouched.
+# ----------------------------------------------------------------------------
+if(ANDROID)
+    set(CUSTOM_ANDROID_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android")
+    if(EXISTS "${CUSTOM_ANDROID_DIR}")
+        set(DEFAULT_ANDROID_DIR "${CMAKE_SOURCE_DIR}/android")
+        set(FINAL_ANDROID_DIR "${CMAKE_BINARY_DIR}/custom/android")
+        message(STATUS "QGC: Overlaying ${CUSTOM_ANDROID_DIR} on the Android package template")
+
+        file(COPY "${DEFAULT_ANDROID_DIR}/." DESTINATION "${FINAL_ANDROID_DIR}")
+        execute_process(COMMAND ${CMAKE_COMMAND} -E copy_directory "${CUSTOM_ANDROID_DIR}" "${FINAL_ANDROID_DIR}")
+
+        file(GLOB_RECURSE _iteragri_android_files "${CUSTOM_ANDROID_DIR}/*")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_iteragri_android_files})
+
+        set(QGC_ANDROID_PACKAGE_SOURCE_DIR "${FINAL_ANDROID_DIR}" CACHE PATH "Path to a custom Android package template" FORCE)
+    endif()
+endif()
 
 # ----------------------------------------------------------------------------
 # Resources (JSON metadata + Fly view override) and QML import path
@@ -43,6 +64,7 @@ qt_add_library(AgriControlsModule STATIC)
 qgc_set_qt_resource_alias(
     ${CMAKE_CURRENT_SOURCE_DIR}/src/FlyView/AgriStatusPanel.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/src/FlyView/AgriFleetPanel.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/FlyView/SitlConnectPanel.qml
 )
 
 qt_add_qml_module(AgriControlsModule
@@ -52,6 +74,7 @@ qt_add_qml_module(AgriControlsModule
     QML_FILES
         ${CMAKE_CURRENT_SOURCE_DIR}/src/FlyView/AgriStatusPanel.qml
         ${CMAKE_CURRENT_SOURCE_DIR}/src/FlyView/AgriFleetPanel.qml
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/FlyView/SitlConnectPanel.qml
     NO_PLUGIN
 )
 

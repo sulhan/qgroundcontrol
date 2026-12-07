@@ -50,9 +50,9 @@ public:
     // Overrides from QGCCorePlugin
     QGCOptions *options() final { return _options; }
     void adjustSettingMetaData(const QString &settingsGroup, FactMetaData &metaData, bool &userVisible) final;
+    void paletteOverride(const QString &colorName, QGCPalette::PaletteColorInfo_t &colorInfo) final;
     QQmlApplicationEngine *createQmlApplicationEngine(QObject *parent) final;
-   // void destroyQmlApplicationEngine(QQmlApplicationEngine *qmlEngine) final;
-   void destroyQmlApplicationEngine(QQmlApplicationEngine *qmlEngine);
+    void destroyQmlApplicationEngine(QQmlApplicationEngine *qmlEngine) final;
     bool mavlinkMessage(Vehicle *vehicle, LinkInterface *link, const mavlink_message_t &message) final;
 
     QVariantList complexMissionItemNames(Vehicle *vehicle) final;

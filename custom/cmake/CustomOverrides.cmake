@@ -1,19 +1,26 @@
 # ============================================================================
-# Agri QGroundControl - branding and feature set
+# Iteragri - branding and feature set (QGroundControl v5.1 custom build)
 # ============================================================================
+# NOTE: QGC_APP_NAME is also the executable and installer name:
+#   Windows -> Iteragri.exe, Iteragri-installer-AMD64.exe
+# The stock .github/workflows/windows.yml hard-codes QGroundControl.exe, so use
+# .github/workflows/iteragri-windows.yml (delivered with this overlay) instead.
 
 # ----------------------------------------------------------------------------
-# Branding: change these to your company/product names
+# Branding
 # ----------------------------------------------------------------------------
-set(QGC_APP_NAME "AgriGCS" CACHE STRING "App Name" FORCE)
-set(QGC_ANDROID_PACKAGE_NAME "com.agrigcs.qgroundcontrol" CACHE STRING "Android package identifier" FORCE)
+set(QGC_APP_NAME        "Iteragri" CACHE STRING "App Name" FORCE)
+set(QGC_APP_DESCRIPTION "Iteragri - Ground Control untuk drone semprot pertanian" CACHE STRING "Application description" FORCE)
+set(QGC_ORG_NAME        "Iteragri" CACHE STRING "Organization name" FORCE)
+set(QGC_ANDROID_PACKAGE_NAME "com.iteragri.gcs" CACHE STRING "Android package identifier" FORCE)
 
-# Optional icons (drop the files in and they are picked up automatically)
-if(EXISTS "${CMAKE_SOURCE_DIR}/${QGC_CUSTOM_DIR}/deploy/windows/installheader.bmp")
-    set(QGC_WINDOWS_INSTALL_HEADER_PATH "${CMAKE_SOURCE_DIR}/${QGC_CUSTOM_DIR}/deploy/windows/installheader.bmp" CACHE FILEPATH "Windows Install Header Path" FORCE)
+# Windows executable/installer icon and installer header
+set(_iteragri_win_dir "${CMAKE_SOURCE_DIR}/${QGC_CUSTOM_DIR}/deploy/windows")
+if(EXISTS "${_iteragri_win_dir}/Iteragri.ico")
+    set(QGC_WINDOWS_ICON_PATH "${_iteragri_win_dir}/Iteragri.ico" CACHE FILEPATH "Windows application icon" FORCE)
 endif()
-if(EXISTS "${CMAKE_SOURCE_DIR}/${QGC_CUSTOM_DIR}/deploy/windows/WindowsQGC.ico")
-    set(QGC_WINDOWS_ICON_PATH "${CMAKE_SOURCE_DIR}/${QGC_CUSTOM_DIR}/deploy/windows/WindowsQGC.ico" CACHE FILEPATH "Windows Icon Path" FORCE)
+if(EXISTS "${_iteragri_win_dir}/installheader.bmp")
+    set(QGC_WINDOWS_INSTALL_HEADER_PATH "${_iteragri_win_dir}/installheader.bmp" CACHE FILEPATH "Windows installer header image" FORCE)
 endif()
 
 # ----------------------------------------------------------------------------

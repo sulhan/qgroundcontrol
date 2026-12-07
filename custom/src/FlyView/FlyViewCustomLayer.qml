@@ -13,6 +13,7 @@ import Agri.Controls
 /// Fly view overlay of the agri build (replaces the stock FlyViewCustomLayer.qml):
 ///  - bottom-left: agri status of the active vehicle with refill / resume actions
 ///  - top-centre:  fleet panel when more than one vehicle is connected
+///  - top-centre:  SITL / test connection panel while no vehicle is connected
 ///  - map:         breakpoint markers ("Henti #id") where each drone stopped spraying
 Item {
     id: _root
@@ -35,7 +36,9 @@ Item {
         rightEdgeCenterInset:   parentToolInsets.rightEdgeCenterInset
         rightEdgeBottomInset:   parentToolInsets.rightEdgeBottomInset
         topEdgeLeftInset:       parentToolInsets.topEdgeLeftInset
-        topEdgeCenterInset:     fleetPanel.visible ? Math.max(parentToolInsets.topEdgeCenterInset, fleetPanel.y + fleetPanel.height) : parentToolInsets.topEdgeCenterInset
+        topEdgeCenterInset:     fleetPanel.visible ? Math.max(parentToolInsets.topEdgeCenterInset, fleetPanel.y + fleetPanel.height)
+                                                   : (sitlPanel.visible ? Math.max(parentToolInsets.topEdgeCenterInset, sitlPanel.y + sitlPanel.height)
+                                                                        : parentToolInsets.topEdgeCenterInset)
         topEdgeRightInset:      parentToolInsets.topEdgeRightInset
         bottomEdgeLeftInset:    statusPanel.visible ? Math.max(parentToolInsets.bottomEdgeLeftInset, _root.height - statusPanel.y) : parentToolInsets.bottomEdgeLeftInset
         bottomEdgeCenterInset:  parentToolInsets.bottomEdgeCenterInset
@@ -60,6 +63,15 @@ Item {
         agriManager:                _agri
         stateColorFn:               statusPanel.stateColor
         visible:                    _agri !== null && _vehicleCount > 1
+    }
+
+    SitlConnectPanel {
+        id:                         sitlPanel
+        anchors.top:                parent.top
+        anchors.topMargin:          parentToolInsets.topEdgeCenterInset + _toolsMargin
+        anchors.horizontalCenter:   parent.horizontalCenter
+        agriManager:                _agri
+        visible:                    _agri !== null && _vehicleCount === 0
     }
 
     // ---- breakpoint markers on the map -------------------------------------------
