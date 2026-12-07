@@ -154,6 +154,25 @@ jobs:
           build-dir: ${{ runner.temp }}/build
           build-type: ${{ matrix.build_type }}
 
+      - name: Debug Windows executable location
+        shell: pwsh
+        run: |
+          $buildRoot = "${{ runner.temp }}\build"
+
+          Write-Host "=== All EXE files ==="
+          Get-ChildItem -Path $buildRoot -Recurse -File -Filter "*.exe" -ErrorAction SilentlyContinue |
+            Select-Object FullName, Length |
+            Format-Table -AutoSize
+
+          Write-Host "=== Release directory ==="
+          $releaseDir = Join-Path $buildRoot "Release"
+          if (Test-Path $releaseDir) {
+            Get-ChildItem -Path $releaseDir -Force |
+              Select-Object Name, FullName
+          } else {
+            Write-Host "Release directory does not exist"
+          }
+
       - name: Verify Executable
         if: matrix.build_type == 'Release' && matrix.arch != 'win64_msvc2022_arm64_cross_compiled'
         uses: ./.github/actions/verify-executable
