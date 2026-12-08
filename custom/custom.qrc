@@ -1,17 +1,96 @@
 <RCC>
+    <!-- QGC QML files replaced at runtime by CustomOverrideInterceptor (qrc:/qml/X -> qrc:/Custom/qml/X) -->
     <qresource prefix="/Custom/qml">
         <file alias="QGroundControl/FlyView/FlyViewCustomLayer.qml">src/FlyView/FlyViewCustomLayer.qml</file>
+        <file alias="QGroundControl/FlyView/FlyViewBottomRightRowLayout.qml">src/Overrides/FlyView/FlyViewBottomRightRowLayout.qml</file>
+        <file alias="QGroundControl/FlyView/FlyViewToolStripActionList.qml">src/Overrides/FlyView/FlyViewToolStripActionList.qml</file>
+        <file alias="QGroundControl/PlanView/PlanView.qml">src/PlanView/PlanView.qml</file>
+        <file alias="QGroundControl/Toolbar/FlyViewToolBar.qml">src/Overrides/Toolbar/FlyViewToolBar.qml</file>
+        <file alias="QGroundControl/Toolbar/PlanViewToolBar.qml">src/Overrides/Toolbar/PlanViewToolBar.qml</file>
+        <file alias="QGroundControl/Controls/ToolStrip.qml">src/Overrides/Controls/ToolStrip.qml</file>
+        <file alias="QGroundControl/Controls/ToolStripHoverButton.qml">src/Overrides/Controls/ToolStripHoverButton.qml</file>
     </qresource>
-    <!-- Overrides of QGC images (redirected by CustomOverrideInterceptor) -->
+    <!-- QGC images replaced the same way (qrc:/res/X, qrc:/qmlimages/X) -->
     <qresource prefix="/Custom/res">
         <file alias="QGCLogoFull.svg">res/branding/IteragriLogo.svg</file>
         <file alias="QGCLogoWhite.svg">res/branding/IteragriMarkWhite.svg</file>
         <file alias="qgroundcontrol.ico">res/branding/Iteragri.ico</file>
+        <file alias="takeoff.svg">res/icons/takeoff.svg</file>
+        <file alias="land.svg">res/icons/land.svg</file>
+        <file alias="rtl.svg">res/icons/home.svg</file>
+        <file alias="pause-mission.svg">res/icons/pause.svg</file>
+        <file alias="waypoint.svg">res/icons/waypoint.svg</file>
+        <file alias="GearWithPaperPlane.svg">res/icons/setup.svg</file>
+        <file alias="FlyingPaperPlane.svg">res/icons/drone.svg</file>
     </qresource>
+    <qresource prefix="/Custom/qmlimages">
+        <file alias="check.svg">res/icons/check.svg</file>
+        <file alias="MapDrawShape.svg">res/icons/pattern.svg</file>
+        <file alias="roi.svg">res/icons/roi.svg</file>
+        <file alias="Gps.svg">res/icons/gps.svg</file>
+        <file alias="TelemRSSI.svg">res/icons/telem.svg</file>
+        <file alias="RC.svg">res/icons/rc.svg</file>
+        <file alias="HamburgerThin.svg">res/icons/more.svg</file>
+        <file alias="Analyze.svg">res/icons/chart.svg</file>
+        <file alias="Plan.svg">res/icons/plan.svg</file>
+    </qresource>
+    <!-- Iteragri branding and icon set -->
     <qresource prefix="/iteragri">
         <file alias="IteragriLogo.svg">res/branding/IteragriLogo.svg</file>
+        <file alias="icons/bell.svg">res/icons/bell.svg</file>
+        <file alias="icons/boundary.svg">res/icons/boundary.svg</file>
+        <file alias="icons/cargo.svg">res/icons/cargo.svg</file>
+        <file alias="icons/center.svg">res/icons/center.svg</file>
+        <file alias="icons/chart.svg">res/icons/chart.svg</file>
+        <file alias="icons/check.svg">res/icons/check.svg</file>
+        <file alias="icons/chev-down.svg">res/icons/chev-down.svg</file>
+        <file alias="icons/chev-right.svg">res/icons/chev-right.svg</file>
+        <file alias="icons/close.svg">res/icons/close.svg</file>
+        <file alias="icons/drone.svg">res/icons/drone.svg</file>
+        <file alias="icons/edit.svg">res/icons/edit.svg</file>
+        <file alias="icons/exit.svg">res/icons/exit.svg</file>
+        <file alias="icons/flow.svg">res/icons/flow.svg</file>
+        <file alias="icons/gps.svg">res/icons/gps.svg</file>
+        <file alias="icons/grab.svg">res/icons/grab.svg</file>
+        <file alias="icons/home.svg">res/icons/home.svg</file>
+        <file alias="icons/info.svg">res/icons/info.svg</file>
+        <file alias="icons/land.svg">res/icons/land.svg</file>
+        <file alias="icons/layers.svg">res/icons/layers.svg</file>
+        <file alias="icons/link.svg">res/icons/link.svg</file>
+        <file alias="icons/map.svg">res/icons/map.svg</file>
+        <file alias="icons/minus.svg">res/icons/minus.svg</file>
+        <file alias="icons/monitor.svg">res/icons/monitor.svg</file>
+        <file alias="icons/more.svg">res/icons/more.svg</file>
+        <file alias="icons/nospray.svg">res/icons/nospray.svg</file>
+        <file alias="icons/open.svg">res/icons/open.svg</file>
+        <file alias="icons/params.svg">res/icons/params.svg</file>
+        <file alias="icons/pattern.svg">res/icons/pattern.svg</file>
+        <file alias="icons/pause.svg">res/icons/pause.svg</file>
+        <file alias="icons/plan.svg">res/icons/plan.svg</file>
+        <file alias="icons/play.svg">res/icons/play.svg</file>
+        <file alias="icons/plus.svg">res/icons/plus.svg</file>
+        <file alias="icons/profile.svg">res/icons/profile.svg</file>
+        <file alias="icons/radar.svg">res/icons/radar.svg</file>
+        <file alias="icons/rc.svg">res/icons/rc.svg</file>
+        <file alias="icons/refill.svg">res/icons/refill.svg</file>
+        <file alias="icons/release.svg">res/icons/release.svg</file>
+        <file alias="icons/roi.svg">res/icons/roi.svg</file>
+        <file alias="icons/save.svg">res/icons/save.svg</file>
+        <file alias="icons/settings.svg">res/icons/settings.svg</file>
+        <file alias="icons/setup.svg">res/icons/setup.svg</file>
+        <file alias="icons/spray.svg">res/icons/spray.svg</file>
+        <file alias="icons/stop.svg">res/icons/stop.svg</file>
+        <file alias="icons/takeoff.svg">res/icons/takeoff.svg</file>
+        <file alias="icons/tank.svg">res/icons/tank.svg</file>
+        <file alias="icons/telem.svg">res/icons/telem.svg</file>
+        <file alias="icons/trash.svg">res/icons/trash.svg</file>
+        <file alias="icons/upload.svg">res/icons/upload.svg</file>
+        <file alias="icons/waypoint.svg">res/icons/waypoint.svg</file>
+        <file alias="icons/winch-down.svg">res/icons/winch-down.svg</file>
+        <file alias="icons/winch-up.svg">res/icons/winch-up.svg</file>
     </qresource>
     <qresource prefix="/json">
         <file alias="AgriSpray.SettingsGroup.json">res/json/AgriSpray.SettingsGroup.json</file>
+        <file alias="CargoDelivery.SettingsGroup.json">res/json/CargoDelivery.SettingsGroup.json</file>
     </qresource>
 </RCC>

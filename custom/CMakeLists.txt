@@ -1,5 +1,5 @@
 # ============================================================================
-# Agri QGroundControl - custom build overlay for QGroundControl v5.1
+# Iteragri - custom build overlay for QGroundControl v5.1
 # Place this folder as <qgc-source>/custom (QGC picks it up automatically).
 # ============================================================================
 
@@ -37,7 +37,48 @@ set(QGC_RESOURCES ${QGC_RESOURCES} ${CUSTOM_RESOURCES} CACHE STRING "Paths to .q
 set(QML_IMPORT_PATH ${QML_IMPORT_PATH} "${CMAKE_CURRENT_SOURCE_DIR}/src" CACHE STRING "Extra qml import paths" FORCE)
 
 # ----------------------------------------------------------------------------
-# QML module: Plan view editor + map visual  ->  qrc:/qml/Agri/Plan/*.qml
+# QML module: shared Iteragri UI (toolbar tabs, status pill, big action button,
+# telemetry strip cells, fleet panel, settings drawer, fact steppers)  ->  import Iteragri.UI
+# ----------------------------------------------------------------------------
+qt_add_library(IteragriUIModule STATIC)
+
+set(ITERAGRI_UI_QML
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/UI/BigActionButton.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/UI/FactSegmented.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/UI/FactStepper.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/UI/FleetPanel.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/UI/IteragriTheme.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/UI/LayerSegmented.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/UI/MenuButton.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/UI/ParamListPage.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/UI/ProfileActions.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/UI/ProfileCells.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/UI/SettingsDrawer.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/UI/StatusPill.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/UI/StripCell.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/UI/ToolbarLogo.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/UI/ViewTabs.qml
+)
+
+set_source_files_properties(
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/UI/IteragriTheme.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/UI/ProfileActions.qml
+    PROPERTIES QT_QML_SINGLETON_TYPE TRUE
+)
+
+qgc_set_qt_resource_alias(${ITERAGRI_UI_QML})
+
+qt_add_qml_module(IteragriUIModule
+    URI Iteragri.UI
+    VERSION 1.0
+    RESOURCE_PREFIX /qml
+    QML_FILES
+        ${ITERAGRI_UI_QML}
+    NO_PLUGIN
+)
+
+# ----------------------------------------------------------------------------
+# QML module: agri Plan view editor + map visual  ->  qrc:/qml/Agri/Plan/*.qml
 # ----------------------------------------------------------------------------
 qt_add_library(AgriPlanModule STATIC)
 
@@ -57,14 +98,13 @@ qt_add_qml_module(AgriPlanModule
 )
 
 # ----------------------------------------------------------------------------
-# QML module: Fly view panels  ->  import Agri.Controls
+# QML module: agri Fly view / settings pages  ->  import Agri.Controls
 # ----------------------------------------------------------------------------
 qt_add_library(AgriControlsModule STATIC)
 
 qgc_set_qt_resource_alias(
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/FlyView/AgriStatusPanel.qml
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/FlyView/AgriFleetPanel.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/src/FlyView/SitlConnectPanel.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/FlyView/AgriSettingsPage.qml
 )
 
 qt_add_qml_module(AgriControlsModule
@@ -72,9 +112,30 @@ qt_add_qml_module(AgriControlsModule
     VERSION 1.0
     RESOURCE_PREFIX /qml
     QML_FILES
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/FlyView/AgriStatusPanel.qml
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/FlyView/AgriFleetPanel.qml
         ${CMAKE_CURRENT_SOURCE_DIR}/src/FlyView/SitlConnectPanel.qml
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/FlyView/AgriSettingsPage.qml
+    NO_PLUGIN
+)
+
+# ----------------------------------------------------------------------------
+# QML module: cargo editor, map visual, settings page  ->  qrc:/qml/Iteragri/Cargo/*.qml
+# ----------------------------------------------------------------------------
+qt_add_library(IteragriCargoModule STATIC)
+
+qgc_set_qt_resource_alias(
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Cargo/qml/CargoEditor.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Cargo/qml/CargoMapVisual.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Cargo/qml/CargoSettingsPage.qml
+)
+
+qt_add_qml_module(IteragriCargoModule
+    URI Iteragri.Cargo
+    VERSION 1.0
+    RESOURCE_PREFIX /qml
+    QML_FILES
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Cargo/qml/CargoEditor.qml
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Cargo/qml/CargoMapVisual.qml
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Cargo/qml/CargoSettingsPage.qml
     NO_PLUGIN
 )
 
@@ -84,6 +145,16 @@ qt_add_qml_module(AgriControlsModule
 set(CUSTOM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/CustomPlugin.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/CustomPlugin.h
+    # mission profile framework
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Core/MissionModule.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Core/MissionModule.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Core/MissionVehicleStatus.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Core/MissionVehicleStatus.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Core/ProfileManager.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Core/ProfileManager.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Core/SitlConnector.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Core/SitlConnector.h
+    # agri spraying
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Agri/AgriManager.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Agri/AgriManager.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Agri/AgriProtocol.h
@@ -95,18 +166,34 @@ set(CUSTOM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Agri/SprayPlanCreator.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Agri/SprayPlanner.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Agri/SprayPlanner.h
+    # cargo delivery
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Cargo/CargoComplexItem.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Cargo/CargoComplexItem.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Cargo/CargoManager.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Cargo/CargoManager.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Cargo/CargoPlanCreator.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Cargo/CargoPlanCreator.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Cargo/CargoPlanner.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Cargo/CargoPlanner.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Cargo/CargoProtocol.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Cargo/CargoVehicleStatus.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Cargo/CargoVehicleStatus.h
     CACHE INTERNAL "" FORCE
 )
 
 set(CUSTOM_LIBRARIES
+    IteragriUIModule
     AgriPlanModule
     AgriControlsModule
+    IteragriCargoModule
     CACHE INTERNAL "" FORCE
 )
 
 set(CUSTOM_INCLUDE_DIRECTORIES
     ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Core
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Agri
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Cargo
     CACHE INTERNAL "" FORCE
 )
 
@@ -125,7 +212,7 @@ set(CUSTOM_QT_COMPONENTS
 # ----------------------------------------------------------------------------
 # Optional: engine unit test (pure C++, no Qt):  -DAGRI_BUILD_TESTS=ON
 # ----------------------------------------------------------------------------
-option(AGRI_BUILD_TESTS "Build the spray planner unit test" OFF)
+option(AGRI_BUILD_TESTS "Build the spray and cargo planner unit tests" OFF)
 if(AGRI_BUILD_TESTS)
     add_executable(AgriSprayPlannerTest
         ${CMAKE_CURRENT_SOURCE_DIR}/test/SprayPlannerTest.cc
@@ -133,4 +220,11 @@ if(AGRI_BUILD_TESTS)
     )
     target_include_directories(AgriSprayPlannerTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/Agri)
     add_test(NAME AgriSprayPlannerTest COMMAND AgriSprayPlannerTest)
+
+    add_executable(IteragriCargoPlannerTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/test/CargoPlannerTest.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Cargo/CargoPlanner.cc
+    )
+    target_include_directories(IteragriCargoPlannerTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/Cargo)
+    add_test(NAME IteragriCargoPlannerTest COMMAND IteragriCargoPlannerTest)
 endif()

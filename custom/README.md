@@ -10,27 +10,65 @@ custom/                                   -> root repo QGC sebagai folder custom
 
 ## Fitur
 
+**Tampilan baru (tata letak gaya GCS agri)**
+- **Bar atas:** logo Iteragri, tab **Terbang | Rencana**, status utama QGC, mode terbang, **pill status profil** (Menyemprot, Kembali refill, Muatan dilepas, ...), indikator QGC, dan tombol **⋯**.
+  - Ketuk logo untuk membuka pemilih alat QGC (Analisis, Setup, dan lainnya).
+- **Kiri:** tombol aksi QGC (Lepas landas, Mendarat, RTL, Jeda, Aksi) sebagai tombol bulat berlabel, ditambah aksi profil (agri: *Refill sekarang*, cargo: *Lepas muatan*).
+- **Kanan:** tombol besar **Mulai / Jeda / Lanjut**.
+  - Untuk aksi misi QGC, konfirmasinya memakai slider QGC di bar atas.
+  - Untuk aksi profil (mis. *Lanjut semprot*), tombol ditahan 1,5 detik.
+- **Bawah:** strip penuh berisi nilai profil (tangki/debit/luas atau muatan/tali winch), nilai telemetri QGC, lalu instrumen.
+  - Nilai telemetri QGC tetap bisa diatur: klik kanan atau tekan lama.
+- **Panel armada** (kiri, muncul jika ada 2 drone atau lebih): kartu per drone dengan status profil, *Lanjutkan yang siap*, dan *Jeda semua*.
+  - Panel multi-vehicle bawaan QGC dimatikan secara default; bisa dinyalakan lagi di Settings → Fly View.
+- **Laci ⋯** (kanan): pilihan profil misi, aksi profil, dan parameter profil. Ada juga pintasan ke Kendaraan, Parameter, Koneksi, Peta & tampilan, Aplikasi, Log & analisis, dan Tentang. Semua halaman QGC tetap sama.
+- **Rencana:**
+  - Tab **Misi / Pagar / Rally** pindah ke bar atas.
+  - Panel kanan 1,5× lebih lebar.
+  - Angka diatur dengan stepper **− / +** (tahan untuk mengulang); kolom angkanya tetap field QGC biasa.
+  - Ringkasan misi QGC tetap di bawah.
+- **Set ikon baru** (garis 2 px). Ikon QGC diganti lewat interceptor, file QML QGC tidak diubah.
+
+**Profil misi (multi-misi)**
+- Setiap jenis misi adalah satu *modul*. Modul yang ada: **Semprot** (agri) dan **Cargo**. Modul baru (window cleaning, dll.) bisa ditambahkan; lihat *Menambah jenis misi* di bawah.
+- Pilihan di laci ⋯ → *Profil misi*:
+  - **Otomatis:** dipilih per drone dari telemetri yang diterima. Script agri (`AG_*`) memilih Semprot; `WINCH_STATUS` atau `CG_*` memilih Cargo; tanpa telemetri profil, yang dipakai Umum.
+  - **Semprot**, **Cargo**, atau **Umum (QGC)**.
+- Pola bawaan QGC (**Survey, Corridor Scan, Structure Scan**) dan template *New Plan*-nya tetap ada, di bawah pola Iteragri.
+
 **Branding Iteragri**
 - Nama aplikasi **Iteragri**: `Iteragri.exe`, installer `Iteragri-installer-AMD64.exe`, dan package Android `com.iteragri.gcs`.
-- Logo Iteragri dipakai untuk icon Windows (exe + installer), icon launcher Android (legacy + adaptive), splash Android, tombol logo di toolbar, dan ikon Settings.
+- Logo Iteragri dipakai untuk icon Windows (exe + installer), icon launcher Android (legacy + adaptive), splash Android, toolbar, dan halaman Tentang.
 - Tema biru muda sebagai default; tema gelap memakai navy yang serasi (Settings → General → Color Scheme).
-- UI lebih ringkas: skala default 85% di Windows dan 75% di Android. Font, ikon, toolbar, dan menu ikut mengecil. Bisa diubah di Settings → General → *UI Scaling*.
+- UI ringkas: skala default 85% di Windows dan 75% di Android (Settings → General → *UI Scaling*).
 
-**Plan view: pola "Penyemprotan"** (menu pola dan dialog *New Plan*)
-- Batas lahan digambar dengan Polygon Tools (Basic/Trace) atau dimuat dari KML/SHP.
-- Zona larangan (pohon, tiang, rumah) bisa ditambah dan diedit. Jalur semprot maupun transit selalu menjaga jarak margin dari zona ini.
-- Parameter: lebar semprot, tinggi, acuan ketinggian (relatif home / terrain-radar), kecepatan, dosis L/ha, kapasitas tangki, sudut lajur (**Auto** = jumlah lajur paling sedikit), margin tepi, margin zona, dan segmen minimum.
-- Rute snake per sel dengan detour otomatis di sekitar rintangan. Rute dimulai dari sudut terdekat dengan home.
-- Ringkasan: luas, kebutuhan liter, jumlah isi ulang, debit pompa, dan waktu. Titik **R1, R2, …** di peta = perkiraan posisi tangki habis.
-- Misi yang dihasilkan: `DO_CHANGE_SPEED`, lalu `NAV_WAYPOINT` dengan `DO_SPRAYER` on/off tepat di awal dan akhir tiap leg semprot.
+**Pola "Penyemprotan"** (Rencana → Pola, dan template *New Plan*)
+- Batas lahan digambar dengan Polygon Tools (Basic/Trace) atau dimuat dari KML/SHP. Zona larangan bisa ditambah dan diedit; jalur semprot dan transit menjaga jarak margin dari zona ini.
+- Parameter (stepper): lebar semprot, tinggi, acuan ketinggian (relatif home / terrain-radar), kecepatan, dosis L/ha, kapasitas tangki, sudut lajur (**Auto** = jumlah lajur paling sedikit), dan margin.
+- Rute snake per sel dengan detour otomatis di sekitar rintangan, dimulai dari sudut terdekat dengan home.
+- Ringkasan: luas, liter, jumlah isi ulang, debit, waktu. Titik **R1, R2, …** di peta = perkiraan posisi tangki habis.
+- Misi: `DO_CHANGE_SPEED`, lalu `NAV_WAYPOINT` dengan `DO_SPRAYER` on/off tepat di awal dan akhir tiap leg semprot.
+- Fly view: penanda **"Henti #id"** di peta untuk posisi tiap drone saat berhenti menyemprot.
 
-**Fly view**
-- Panel agri (kiri bawah, ketuk judul untuk menciutkan): state, tangki, debit, pelampung, rintangan, luas, dan titik henti. Tombol: *Tahan: Lanjutkan semprot*, *Pause*, *Pulang isi ulang*, *Hapus titik henti*.
-- Panel armada (atas tengah, muncul jika lebih dari 1 drone; bisa diciutkan): baterai, tangki, dan status tiap drone; tombol *Pilih*, *Lanjut*, *Tahan: lanjutkan semua*, *Pause semua*.
-- Panel **koneksi uji SITL** (atas tengah, muncul saat belum ada drone terhubung). Lihat bagian SITL di bawah.
-- Penanda "Henti #id" di peta untuk posisi tiap drone saat berhenti menyemprot.
+**Pola "Antar barang"** (cargo; Rencana → Pola, dan template *New Plan*)
+- Titik antar = penanda **C** di peta (bisa diseret).
+- Parameter: tinggi dan kecepatan jelajah, serta cara antar:
 
-Kontrak telemetri dan perintah dengan script Lua di FC: **[docs/PROTOKOL_FC.md](docs/PROTOKOL_FC.md)**.
+| Cara antar | Urutan misi (setelah `NAV_WAYPOINT` ke titik antar di tinggi jelajah) | Kebutuhan FC |
+|---|---|---|
+| **Mendarat & lepas** | `NAV_PAYLOAD_PLACE` (turun sampai menyentuh tanah, gripper membuka, naik lagi) | Gripper (`GRIP_*`), firmware yang mendukung payload place |
+| **Turunkan dengan winch** | WP tinggi hover → `DO_WINCH` ulur → `LOITER_TIME` → `DO_GRIPPER` lepas → `LOITER_TIME` → `DO_WINCH` gulung → `LOITER_TIME` | Winch (`WINCH_*`) + gripper |
+| **Lepas di udara** | WP tinggi lepas → `DO_GRIPPER` lepas → `LOITER_TIME` | Gripper |
+
+- Setelah antar, drone naik lagi ke tinggi jelajah di atas titik antar. Template *New Plan* menambahkan takeoff dan RTL.
+- **VTOL:** opsi *Hover VTOL saat antar* menyisipkan `DO_VTOL_TRANSITION` ke mode multicopter sebelum turun dan kembali ke fixed-wing setelahnya.
+- Validasi: tali winch harus lebih pendek dari tinggi hover, dan tinggi hover tidak boleh melebihi tinggi jelajah. Ada peringatan jika muatan masih menggantung lebih dari 3 m saat dilepas, atau batas turun lebih kecil dari tinggi jelajah.
+- **Fly view (profil Cargo):**
+  - Strip bawah: Muatan (kg dari load cell, atau status kait), Tali winch, Tegangan, dan Winch.
+  - Aksi: *Lepas muatan* (tahan), *Kunci gripper*, *Ulur/Gulung tali 2 m*, *Stop winch*.
+  - Laci ⋯ memuat parameter `GRIP_*` dan `WINCH_*`.
+
+Kontrak telemetri dan perintah dengan FC (agri dan cargo): **[docs/PROTOKOL_FC.md](docs/PROTOKOL_FC.md)**.
 
 ## Build Windows dan Android di GitHub Actions
 
@@ -71,26 +109,57 @@ cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=<Qt>/6.11
 cmake --build build && cmake --install build
 ```
 
-Uji engine saja: `g++ -std=c++17 -Isrc/Agri test/SprayPlannerTest.cc src/Agri/SprayPlanner.cc -o spraytest && ./spraytest`.
+Uji engine saja:
+```bash
+g++ -std=c++17 -Isrc/Agri test/SprayPlannerTest.cc src/Agri/SprayPlanner.cc -o spraytest && ./spraytest
+g++ -std=c++17 -Isrc/Cargo test/CargoPlannerTest.cc src/Cargo/CargoPlanner.cc -o cargotest && ./cargotest
+```
 
 ## Struktur folder
 
 ```
 custom/
-├── CMakeLists.txt              # modul QML, sumber C++, overlay Android
-├── cmake/CustomOverrides.cmake # nama app, package, icon Windows, ArduPilot-only
-├── custom.qrc                  # override Fly view, logo toolbar, metadata JSON
-├── res/branding/               # logo Iteragri (SVG vektor, ICO, sumber PNG)
-├── deploy/windows/             # Iteragri.ico (16–256 px), header installer
-├── android/res/                # icon launcher, adaptive icon, splash
-├── res/json/AgriSpray.SettingsGroup.json
-├── src/CustomPlugin.*          # plugin: pola semprot, tema, skala UI, hook MAVLink
-├── src/Agri/                   # engine rute, item misi, status agri, koneksi SITL
-├── src/PlanView/*.qml          # editor + visual peta
-├── src/FlyView/*.qml           # panel agri, armada, SITL, overlay Fly view
-├── test/SprayPlannerTest.cc    # unit test engine
-└── docs/                       # protokol FC, contoh rute
+├── CMakeLists.txt                  # modul QML, sumber C++, overlay Android
+├── cmake/CustomOverrides.cmake     # nama app, package, icon Windows, ArduPilot-only
+├── custom.qrc                      # override QML/ikon QGC, ikon Iteragri, metadata JSON
+├── res/branding/ res/icons/        # logo Iteragri, set ikon (SVG putih, diwarnai QGC)
+├── res/json/                       # metadata parameter pola semprot dan antar barang
+├── deploy/windows/  android/res/   # icon installer/launcher, splash
+├── src/CustomPlugin.*              # plugin: modul misi, tema, skala UI, hook MAVLink, interceptor
+├── src/Core/                       # kerangka profil: MissionModule, MissionVehicleStatus,
+│                                   #   ProfileManager, SitlConnector
+├── src/Agri/                       # modul semprot: engine rute, item misi, status AG_*
+├── src/Cargo/                      # modul cargo: CargoPlanner, item "Antar barang", status winch/gripper
+│   └── qml/                        #   editor, visual peta, halaman parameter (Iteragri.Cargo)
+├── src/UI/                         # komponen UI bersama (Iteragri.UI): tab, pill, tombol besar,
+│                                   #   strip, armada, laci ⋯, stepper
+├── src/Overrides/                  # salinan file QGC 5.1 yang diubah (ditandai ITERAGRI:)
+│   ├── Toolbar/FlyViewToolBar.qml, PlanViewToolBar.qml
+│   ├── Controls/ToolStrip.qml, ToolStripHoverButton.qml
+│   └── FlyView/FlyViewBottomRightRowLayout.qml, FlyViewToolStripActionList.qml
+├── src/PlanView/                   # editor + visual semprot; PlanView.qml = salinan QGC 5.1
+├── src/FlyView/                    # overlay Fly view, panel SITL, halaman parameter agri
+├── test/                           # unit test engine semprot dan cargo
+└── docs/                           # protokol FC, contoh rute
 ```
+
+**File QGC yang dioverride** (disalin dari `Stable_V5.1` commit 8229b89, setiap perubahan ditandai `ITERAGRI:`):
+`PlanView/PlanView.qml`, `Toolbar/FlyViewToolBar.qml`, `Toolbar/PlanViewToolBar.qml`, `QmlControls/ToolStrip.qml`, `QmlControls/ToolStripHoverButton.qml`, `FlyView/FlyViewBottomRightRowLayout.qml`, `FlyView/FlyViewToolStripActionList.qml`, ditambah `FlyViewCustomLayer.qml` (memang disediakan QGC untuk custom build).
+Saat menaikkan versi QGC: salin ulang file upstream yang sama, terapkan lagi baris `ITERAGRI:`, lalu build.
+
+## Menambah jenis misi (mis. window cleaning)
+
+1. **C++:**
+   - Buat `src/<Misi>/<Misi>Manager` turunan `MissionModule`: `moduleId`, `name`, `iconSource`, `settingsQml`, `complexItemNames`, `createComplexItem`, `planCreators`, `handleMavlinkMessage`, `createStatus`.
+   - Buat `<Misi>VehicleStatus` turunan `MissionVehicleStatus`: isi `stateText`, `stateKind`, `cells`, `actions`, `triggerAction`.
+2. Jika misi punya pola rute sendiri: buat item turunan `ComplexMissionItem` (contoh paling ringkas: `CargoComplexItem`) dengan editor dan visual peta QML di modul QML-nya.
+3. Daftarkan di `CustomPlugin::_createModules()`:
+   ```cpp
+   _profileManager->addModule(new <Misi>Manager());
+   ```
+4. Tambahkan file ke `CMakeLists.txt` (sumber C++ dan modul QML).
+
+Bar atas, strip bawah, panel armada, tombol besar, tool strip, dan laci ⋯ otomatis menampilkan status dan aksi modul baru, tanpa perubahan QML lain.
 
 ## Setup FC minimum (ArduPilot)
 
@@ -98,17 +167,22 @@ custom/
 - Acuan ketinggian *Terrain*: radar bawah (`RNGFNDx_ORIENT=25`) + `WPNAV_RFND_USE=1`.
 - Multi-drone: system ID unik (`MAV_SYSID`, atau `SYSID_THISMAV` sebelum 4.7) dan failsafe GCS aktif.
 - Script Lua agri sesuai `docs/PROTOKOL_FC.md`.
+- **Cargo:**
+  - Gripper `GRIP_ENABLE=1` dan `GRIP_TYPE` (servo: `SERVOx_FUNCTION=28`).
+  - Winch `WINCH_TYPE` (PWM: `SERVOx_FUNCTION=88`) dan `WINCH_RATE_MAX`.
+  - Untuk *Mendarat & lepas*, pastikan firmware mendukung `NAV_PAYLOAD_PLACE`.
 
 ## Status verifikasi
 
 | Bagian | Cara diverifikasi | Hasil |
 |--------|-------------------|-------|
-| Engine rute | 3.069 pengecekan (kasus dasar + 500 lahan acak; margin, rintangan, coverage, refill, urutan DO_SPRAYER), ASan/UBSan | Lulus |
-| C++ integrasi QGC | Compile `-Wall -Wextra -Wshadow` (g++ 13, clang 18) terhadap header QGC `Stable_V5.1`; output `moc` ikut di-compile | Bersih |
-| QML | `qmllint` | Bersih |
-| CMake | Harness: semua file ada, variabel branding benar, overlay Android menghasilkan template lengkap + icon Iteragri | Lulus |
-| Build Android | GitHub Actions di fork Anda (versi sebelumnya) | Berhasil |
-| Build Windows + jalan di perangkat | Belum bisa dijalankan dari lingkungan pengembangan | Jalankan *Iteragri Windows*; kirim log jika ada error |
+| Engine rute semprot | 3.069 pengecekan (500 lahan acak; margin, rintangan, coverage, refill, urutan DO_SPRAYER), ASan/UBSan | Lulus |
+| Builder misi cargo | 11.359 pengecekan (3 cara antar, VTOL, validasi, sweep parameter), ASan/UBSan | Lulus |
+| C++ integrasi QGC | Compile `-Wall -Wextra -Wshadow` (g++ 13, clang 18) terhadap header QGC `Stable_V5.1`; output `moc` semua kelas QObject ikut di-compile | Bersih |
+| Komponen QML baru | Di-render dengan Qt 6.12 (QGC diganti stub): bar atas, tombol bulat, tombol besar, strip, armada, laci ⋯, stepper, editor semprot dan cargo | Tampil benar |
+| File QGC yang dioverride | `qmllint` + review diff terhadap upstream (tidak bisa di-render tanpa QGC lengkap) | Bersih |
+| CMake | Harness: semua file ada, 4 modul QML, resource qrc lengkap | Lulus |
+| Build Windows/Android + jalan di perangkat | Belum; perlu dijalankan di GitHub Actions | Kirim log jika ada error |
 
 ## Batasan yang diketahui
 
@@ -117,3 +191,6 @@ custom/
 - Zona larangan yang saling tumpang tindih bisa membuat sebagian transit tidak bisa dibelokkan; editor menampilkan peringatan.
 - Jumlah item misi ±25–30 per hektar pada lebar 5 m. Untuk lahan besar, cek kapasitas misi FC (`BRD_SD_MISSION`) atau bagi lahan.
 - Belum ada preset per tanaman/pestisida, pembagian lahan otomatis untuk N drone, atau perimeter pass.
+- Profil Otomatis butuh telemetri profil. Contoh: drone cargo tanpa winch dan tanpa script tetap tampil sebagai Umum; pilih *Cargo* di laci ⋯.
+- Cargo untuk QuadPlane (`DO_VTOL_TRANSITION`, `NAV_LOITER_TIME` dalam mode VTOL, `NAV_PAYLOAD_PLACE`) perlu dicek di SITL ArduPlane versi yang dipakai.
+- Tool strip kiri tidak tahu tinggi strip bawah. Di layar yang sangat pendek, tombol paling bawah bisa tertutup strip (tool strip bisa digulir).
