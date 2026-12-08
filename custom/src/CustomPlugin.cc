@@ -1,0 +1,279 @@
+#include "CustomPlugin.h"
+
+#include "AgriManager.h"
+#include "AppSettings.h"
+#include "CargoManager.h"
+#include "MissionModule.h"
+#include "ProfileManager.h"
+#include "QGCLoggingCategory.h"
+#include "QGCMAVLink.h"
+#include "QGCPalette.h"
+#include "SitlConnector.h"
+
+#include <QtCore/QApplicationStatic>
+#include <QtCore/QFile>
+#include <QtQml/QQmlApplicationEngine>
+
+QGC_LOGGING_CATEGORY(CustomLog, "Custom.CustomPlugin")
+
+Q_APPLICATION_STATIC(CustomPlugin, _customPluginInstance);
+
+namespace {
+#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
+constexpr uint kDefaultUiScalePercent = 75;   // mobile platform base font is 14 pt
+#else
+constexpr uint kDefaultUiScalePercent = 85;
+#endif
+}
+
+CustomOptions::CustomOptions(CustomPlugin *plugin, QObject *parent)
+    : QGCOptions(parent)
+    , _plugin(plugin)
+{
+    Q_CHECK_PTR(_plugin);
+}
+
+/*===========================================================================*/
+
+CustomPlugin::CustomPlugin(QObject *parent)
+    : QGCCorePlugin(parent)
+    , _options(new CustomOptions(this, this))
+{
+    qCDebug(CustomLog) << this;
+}
+
+QGCCorePlugin *CustomPlugin::instance()
+{
+    return _customPluginInstance();
+}
+
+QObject *CustomPlugin::agri() const
+{
+    return _agriManager;
+}
+
+QObject *CustomPlugin::cargo() const
+{
+    return _cargoManager;
+}
+
+QObject *CustomPlugin::profiles() const
+{
+    return _profileManager;
+}
+
+QObject *CustomPlugin::sitl() const
+{
+    return _sitlConnector;
+}
+
+void CustomPlugin::_createModules()
+{
+    if (_profileManager) {
+        return;
+    }
+    _profileManager = new ProfileManager(this);
+
+    // Order matters for "auto" profile detection and the Plan view pattern list.
+    _agriManager = new AgriManager();
+    _profileManager->addModule(_agriManager);
+    _cargoManager = new CargoManager();
+    _profileManager->addModule(_cargoManager);
+    // New mission types (window cleaning, survey variants, ...) are added here.
+
+    _sitlConnector = new SitlConnector(this);
+}
+
+void CustomPlugin::adjustSettingMetaData(const QString &settingsGroup, FactMetaData &metaData, bool &userVisible)
+{
+    QGCCorePlugin::adjustSettingMetaData(settingsGroup, metaData, userVisible);
+
+    if (settingsGroup == AppSettings::settingsGroup) {
+        // Plans created without a connected vehicle are for ArduPilot. Vehicle type stays
+        // selectable (multirotor sprayer, VTOL cargo, ...), default multirotor.
+        if (metaData.name() == AppSettings::offlineEditingFirmwareClassName) {
+            metaData.setRawDefaultValue(QGCMAVLink::FirmwareClassArduPilot);
+            userVisible = false;
+        } else if (metaData.name() == AppSettings::offlineEditingVehicleClassName) {
+            metaData.setRawDefaultValue(QGCMAVLink::VehicleClassMultiRotor);
+        } else if (metaData.name() == AppSettings::enableMultiVehiclePanelName) {
+            // The Iteragri fleet panel (left side) replaces the stock multi-vehicle panel.
+            metaData.setRawDefaultValue(false);
+        } else if (metaData.name() == AppSettings::uiScalePercentName) {
+            // Compact UI: fonts, icons, toolbars and menus all scale from this value, leaving
+            // more room for the map. Still adjustable in Settings > General > UI Scaling.
+            metaData.setRawDefaultValue(kDefaultUiScalePercent);
+        }
+    }
+}
+
+/*===========================================================================*/
+// Light blue theme (default "Outdoor"/light scheme) and a matching navy dark scheme
+
+namespace {
+
+struct PaletteEntry {
+    const char *name;
+    const char *lightDisabled;
+    const char *lightEnabled;
+    const char *darkDisabled;
+    const char *darkEnabled;
+};
+
+constexpr PaletteEntry kPalette[] = {
+    // name                   light disabled light enabled  dark disabled  dark enabled
+    { "window",              "#eaf6fc",     "#eaf6fc",     "#0f2a3b",     "#0f2a3b" },
+    { "windowTransparent",   "#cceaf6fc",   "#cceaf6fc",   "#cc0f2a3b",   "#cc0f2a3b" },
+    { "windowShadeLight",    "#9bbfd0",     "#86b2c6",     "#4f7489",     "#5e8399" },
+    { "windowShade",         "#d3ecf8",     "#d3ecf8",     "#17394e",     "#17394e" },
+    { "windowShadeDark",     "#bfe2f2",     "#bfe2f2",     "#0b2232",     "#0b2232" },
+    { "text",                "#8aa4b4",     "#0d3b53",     "#6f8c9e",     "#ffffff" },
+    { "button",              "#ffffff",     "#ffffff",     "#3b5d72",     "#23506a" },
+    { "buttonBorder",        "#9bbfd0",     "#2aa5d6",     "#4f7489",     "#4ec0e0" },
+    { "buttonText",          "#8aa4b4",     "#0d3b53",     "#8fa9b9",     "#ffffff" },
+    { "buttonHighlight",     "#dcf0f9",     "#2aa5d6",     "#1b3f55",     "#2aa5d6" },
+    { "buttonHighlightText", "#2c2c2c",     "#ffffff",     "#2c2c2c",     "#ffffff" },
+    { "primaryButton",       "#9bbfd0",     "#4ec0e0",     "#4f7489",     "#4ec0e0" },
+    { "primaryButtonText",   "#2c2c2c",     "#0d3b53",     "#2c2c2c",     "#0d3b53" },
+    { "toolbarBackground",   "#f2eaf6fc",   "#f2eaf6fc",   "#f20f2a3b",   "#f20f2a3b" },
+    { "groupBorder",         "#b3ddf0",     "#4ec0e0",     "#4f7489",     "#4f7489" },
+    { "missionItemEditor",   "#9bbfd0",     "#d6effa",     "#4f7489",     "#1e4a63" },
+    { "toolStripHoverColor", "#9bbfd0",     "#9fd8ee",     "#4f7489",     "#2a5d7a" },
+    { "brandingBlue",        "#4ec0e0",     "#4ec0e0",     "#4ec0e0",     "#4ec0e0" },
+    { "brandingPurple",      "#2e8fb8",     "#2e8fb8",     "#2e8fb8",     "#2e8fb8" },
+};
+
+} // namespace
+
+void CustomPlugin::paletteOverride(const QString &colorName, QGCPalette::PaletteColorInfo_t &colorInfo)
+{
+    for (const PaletteEntry &entry : kPalette) {
+        if (colorName == QLatin1String(entry.name)) {
+            colorInfo[QGCPalette::Light][QGCPalette::ColorGroupDisabled] = QColor::fromString(QLatin1StringView(entry.lightDisabled));
+            colorInfo[QGCPalette::Light][QGCPalette::ColorGroupEnabled]  = QColor::fromString(QLatin1StringView(entry.lightEnabled));
+            colorInfo[QGCPalette::Dark][QGCPalette::ColorGroupDisabled]  = QColor::fromString(QLatin1StringView(entry.darkDisabled));
+            colorInfo[QGCPalette::Dark][QGCPalette::ColorGroupEnabled]   = QColor::fromString(QLatin1StringView(entry.darkEnabled));
+            return;
+        }
+    }
+}
+
+QQmlApplicationEngine *CustomPlugin::createQmlApplicationEngine(QObject *parent)
+{
+    // Base adds "qrc:/qml" to the import path, which covers Agri.Plan and Agri.Controls.
+    _qmlEngine = QGCCorePlugin::createQmlApplicationEngine(parent);
+
+    // Created here: vehicle manager is up and QML has not been loaded yet.
+    _createModules();
+
+    _urlInterceptor = new CustomOverrideInterceptor();
+    _qmlEngine->addUrlInterceptor(_urlInterceptor);
+
+    return _qmlEngine;
+}
+
+void CustomPlugin::destroyQmlApplicationEngine(QQmlApplicationEngine *qmlEngine)
+{
+    if (qmlEngine && (qmlEngine == _qmlEngine)) {
+        qmlEngine->removeUrlInterceptor(_urlInterceptor);
+        delete _urlInterceptor;
+        _urlInterceptor = nullptr;
+        _qmlEngine = nullptr;
+    }
+
+    QGCCorePlugin::destroyQmlApplicationEngine(qmlEngine);
+}
+
+bool CustomPlugin::mavlinkMessage(Vehicle *vehicle, LinkInterface *link, const mavlink_message_t &message)
+{
+    if (_profileManager) {
+        for (MissionModule *module : _profileManager->moduleList()) {
+            module->handleMavlinkMessage(vehicle, message);
+        }
+    }
+    // Never swallow messages: normal QGC processing continues.
+    return QGCCorePlugin::mavlinkMessage(vehicle, link, message);
+}
+
+/*===========================================================================*/
+
+QList<MissionModule *> CustomPlugin::_orderedModules() const
+{
+    QList<MissionModule *> modules = _profileManager ? _profileManager->moduleList() : QList<MissionModule *>();
+    if (_profileManager) {
+        // A fixed profile puts its own patterns first.
+        const QString selected = _profileManager->selectedProfile();
+        for (int i = 0; i < modules.count(); ++i) {
+            if (modules[i]->moduleId() == selected) {
+                modules.move(i, 0);
+                break;
+            }
+        }
+    }
+    return modules;
+}
+
+QVariantList CustomPlugin::complexMissionItemNames(Vehicle *vehicle)
+{
+    QVariantList items;
+    for (const MissionModule *module : _orderedModules()) {
+        for (const QString &name : module->complexItemNames()) {
+            QVariantMap entry;
+            entry[QStringLiteral("canonicalName")]  = name;
+            entry[QStringLiteral("translatedName")] = name;   // names are already Indonesian
+            items.append(entry);
+        }
+    }
+    // QGC patterns (Survey, Corridor Scan, Structure Scan) stay available after ours
+    items.append(QGCCorePlugin::complexMissionItemNames(vehicle));
+    return items;
+}
+
+ComplexMissionItem *CustomPlugin::createComplexMissionItem(const QString &complexItemType,
+                                                           PlanMasterController *masterController,
+                                                           bool flyView,
+                                                           const QString &kmlOrShpFile)
+{
+    if (_profileManager) {
+        for (MissionModule *module : _profileManager->moduleList()) {
+            ComplexMissionItem *const item = module->createComplexItem(complexItemType, masterController, flyView, kmlOrShpFile);
+            if (item) {
+                return item;
+            }
+        }
+    }
+    return QGCCorePlugin::createComplexMissionItem(complexItemType, masterController, flyView, kmlOrShpFile);
+}
+
+QList<PlanCreator *> CustomPlugin::planCreators(PlanMasterController *planMasterController)
+{
+    QList<PlanCreator *> creators;
+    for (MissionModule *module : _orderedModules()) {
+        creators.append(module->planCreators(planMasterController));
+    }
+    creators.append(QGCCorePlugin::planCreators(planMasterController));
+    return creators;
+}
+
+/*===========================================================================*/
+
+QUrl CustomOverrideInterceptor::intercept(const QUrl &url, QQmlAbstractUrlInterceptor::DataType type)
+{
+    switch (type) {
+    case QQmlAbstractUrlInterceptor::QmlFile:
+    case QQmlAbstractUrlInterceptor::UrlString:
+        if (url.scheme() == QStringLiteral("qrc")) {
+            const QString overrideRes = QStringLiteral(":/Custom%1").arg(url.path());
+            if (QFile::exists(overrideRes)) {
+                QUrl result;
+                result.setScheme(QStringLiteral("qrc"));
+                result.setPath(QLatin1Char('/') + overrideRes.mid(2));
+                return result;
+            }
+        }
+        break;
+    default:
+        break;
+    }
+    return url;
+}
