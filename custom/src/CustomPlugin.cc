@@ -2,11 +2,13 @@
 
 #include "AgriManager.h"
 #include "AppSettings.h"
+#include "CargoManager.h"
+#include "MissionModule.h"
+#include "ProfileManager.h"
 #include "QGCLoggingCategory.h"
 #include "QGCMAVLink.h"
 #include "QGCPalette.h"
-#include "SprayComplexItem.h"
-#include "SprayPlanCreator.h"
+#include "SitlConnector.h"
 
 #include <QtCore/QApplicationStatic>
 #include <QtCore/QFile>
@@ -50,18 +52,53 @@ QObject *CustomPlugin::agri() const
     return _agriManager;
 }
 
+QObject *CustomPlugin::cargo() const
+{
+    return _cargoManager;
+}
+
+QObject *CustomPlugin::profiles() const
+{
+    return _profileManager;
+}
+
+QObject *CustomPlugin::sitl() const
+{
+    return _sitlConnector;
+}
+
+void CustomPlugin::_createModules()
+{
+    if (_profileManager) {
+        return;
+    }
+    _profileManager = new ProfileManager(this);
+
+    // Order matters for "auto" profile detection and the Plan view pattern list.
+    _agriManager = new AgriManager();
+    _profileManager->addModule(_agriManager);
+    _cargoManager = new CargoManager();
+    _profileManager->addModule(_cargoManager);
+    // New mission types (window cleaning, survey variants, ...) are added here.
+
+    _sitlConnector = new SitlConnector(this);
+}
+
 void CustomPlugin::adjustSettingMetaData(const QString &settingsGroup, FactMetaData &metaData, bool &userVisible)
 {
     QGCCorePlugin::adjustSettingMetaData(settingsGroup, metaData, userVisible);
 
     if (settingsGroup == AppSettings::settingsGroup) {
-        // Plans created without a connected vehicle are for an ArduPilot multirotor sprayer.
+        // Plans created without a connected vehicle are for ArduPilot. Vehicle type stays
+        // selectable (multirotor sprayer, VTOL cargo, ...), default multirotor.
         if (metaData.name() == AppSettings::offlineEditingFirmwareClassName) {
             metaData.setRawDefaultValue(QGCMAVLink::FirmwareClassArduPilot);
             userVisible = false;
         } else if (metaData.name() == AppSettings::offlineEditingVehicleClassName) {
             metaData.setRawDefaultValue(QGCMAVLink::VehicleClassMultiRotor);
-            userVisible = false;
+        } else if (metaData.name() == AppSettings::enableMultiVehiclePanelName) {
+            // The Iteragri fleet panel (left side) replaces the stock multi-vehicle panel.
+            metaData.setRawDefaultValue(false);
         } else if (metaData.name() == AppSettings::uiScalePercentName) {
             // Compact UI: fonts, icons, toolbars and menus all scale from this value, leaving
             // more room for the map. Still adjustable in Settings > General > UI Scaling.
@@ -127,9 +164,7 @@ QQmlApplicationEngine *CustomPlugin::createQmlApplicationEngine(QObject *parent)
     _qmlEngine = QGCCorePlugin::createQmlApplicationEngine(parent);
 
     // Created here: vehicle manager is up and QML has not been loaded yet.
-    if (!_agriManager) {
-        _agriManager = new AgriManager(this);
-    }
+    _createModules();
 
     _urlInterceptor = new CustomOverrideInterceptor();
     _qmlEngine->addUrlInterceptor(_urlInterceptor);
@@ -151,8 +186,10 @@ void CustomPlugin::destroyQmlApplicationEngine(QQmlApplicationEngine *qmlEngine)
 
 bool CustomPlugin::mavlinkMessage(Vehicle *vehicle, LinkInterface *link, const mavlink_message_t &message)
 {
-    if (_agriManager) {
-        _agriManager->handleMavlinkMessage(vehicle, message);
+    if (_profileManager) {
+        for (MissionModule *module : _profileManager->moduleList()) {
+            module->handleMavlinkMessage(vehicle, message);
+        }
     }
     // Never swallow messages: normal QGC processing continues.
     return QGCCorePlugin::mavlinkMessage(vehicle, link, message);
@@ -160,15 +197,35 @@ bool CustomPlugin::mavlinkMessage(Vehicle *vehicle, LinkInterface *link, const m
 
 /*===========================================================================*/
 
+QList<MissionModule *> CustomPlugin::_orderedModules() const
+{
+    QList<MissionModule *> modules = _profileManager ? _profileManager->moduleList() : QList<MissionModule *>();
+    if (_profileManager) {
+        // A fixed profile puts its own patterns first.
+        const QString selected = _profileManager->selectedProfile();
+        for (int i = 0; i < modules.count(); ++i) {
+            if (modules[i]->moduleId() == selected) {
+                modules.move(i, 0);
+                break;
+            }
+        }
+    }
+    return modules;
+}
+
 QVariantList CustomPlugin::complexMissionItemNames(Vehicle *vehicle)
 {
-    QVariantList items = QGCCorePlugin::complexMissionItemNames(vehicle);
-
-    QVariantMap entry;
-    entry[QStringLiteral("canonicalName")]  = QString(SprayComplexItem::canonicalName);
-    entry[QStringLiteral("translatedName")] = SprayComplexItem::tr(SprayComplexItem::canonicalName);
-    items.prepend(entry);   // spraying first: it is what this build is for
-
+    QVariantList items;
+    for (const MissionModule *module : _orderedModules()) {
+        for (const QString &name : module->complexItemNames()) {
+            QVariantMap entry;
+            entry[QStringLiteral("canonicalName")]  = name;
+            entry[QStringLiteral("translatedName")] = name;   // names are already Indonesian
+            items.append(entry);
+        }
+    }
+    // QGC patterns (Survey, Corridor Scan, Structure Scan) stay available after ours
+    items.append(QGCCorePlugin::complexMissionItemNames(vehicle));
     return items;
 }
 
@@ -177,17 +234,24 @@ ComplexMissionItem *CustomPlugin::createComplexMissionItem(const QString &comple
                                                            bool flyView,
                                                            const QString &kmlOrShpFile)
 {
-    if ((complexItemType == QLatin1String(SprayComplexItem::canonicalName))
-        || (complexItemType == QLatin1String(SprayComplexItem::jsonComplexItemTypeValue))) {
-        return new SprayComplexItem(masterController, flyView, kmlOrShpFile);
+    if (_profileManager) {
+        for (MissionModule *module : _profileManager->moduleList()) {
+            ComplexMissionItem *const item = module->createComplexItem(complexItemType, masterController, flyView, kmlOrShpFile);
+            if (item) {
+                return item;
+            }
+        }
     }
     return QGCCorePlugin::createComplexMissionItem(complexItemType, masterController, flyView, kmlOrShpFile);
 }
 
 QList<PlanCreator *> CustomPlugin::planCreators(PlanMasterController *planMasterController)
 {
-    QList<PlanCreator *> creators = QGCCorePlugin::planCreators(planMasterController);
-    creators.prepend(new SprayPlanCreator(planMasterController));
+    QList<PlanCreator *> creators;
+    for (MissionModule *module : _orderedModules()) {
+        creators.append(module->planCreators(planMasterController));
+    }
+    creators.append(QGCCorePlugin::planCreators(planMasterController));
     return creators;
 }
 

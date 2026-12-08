@@ -17,7 +17,7 @@ Rectangle {
     border.color: qgcPal.groupBorder
     border.width: 1
 
-    property var  agriManager
+    property var  sitl           ///< SitlConnector (QGroundControl.corePlugin.sitl)
     property bool expanded:   true
     property real _margin:    ScreenTools.defaultFontPixelWidth * 0.6
     property real _smallFont: ScreenTools.smallFontPointSize
@@ -36,7 +36,7 @@ Rectangle {
             QGCColoredImage {
                 Layout.preferredWidth:  ScreenTools.defaultFontPixelHeight * 0.6
                 Layout.preferredHeight: Layout.preferredWidth
-                source:                 _root.expanded ? "/InstrumentValueIcons/arrow-simple-down.svg" : "/InstrumentValueIcons/arrow-simple-right.svg"
+                source:                 _root.expanded ? "/iteragri/icons/chev-down.svg" : "/iteragri/icons/chev-right.svg"
                 color:                  qgcPal.text
             }
             QGCLabel {
@@ -66,13 +66,13 @@ Rectangle {
             QGCTextField {
                 id:                     tcpHost
                 Layout.preferredWidth:  ScreenTools.defaultFontPixelWidth * 14
-                text:                   agriManager ? agriManager.sitlHost : "127.0.0.1"
+                text:                   sitl ? sitl.sitlHost : "127.0.0.1"
                 inputMethodHints:       Qt.ImhNoAutoUppercase | Qt.ImhPreferNumbers
             }
             QGCTextField {
                 id:                     tcpPort
                 Layout.preferredWidth:  ScreenTools.defaultFontPixelWidth * 7
-                text:                   agriManager ? agriManager.sitlTcpPort : "5760"
+                text:                   sitl ? sitl.sitlTcpPort : "5760"
                 inputMethodHints:       Qt.ImhDigitsOnly
                 validator:              IntValidator { bottom: 1; top: 65535 }
             }
@@ -80,7 +80,7 @@ Rectangle {
                 text:      qsTr("Hubungkan")
                 pointSize: _smallFont
                 onClicked: {
-                    _root._error = agriManager.connectSitlTcp(tcpHost.text, parseInt(tcpPort.text)) ? "" : qsTr("Alamat atau port TCP tidak valid")
+                    _root._error = sitl.connectSitlTcp(tcpHost.text, parseInt(tcpPort.text)) ? "" : qsTr("Alamat atau port TCP tidak valid")
                 }
             }
 
@@ -93,7 +93,7 @@ Rectangle {
             QGCTextField {
                 id:                     udpPort
                 Layout.preferredWidth:  ScreenTools.defaultFontPixelWidth * 7
-                text:                   agriManager ? agriManager.sitlUdpPort : "14551"
+                text:                   sitl ? sitl.sitlUdpPort : "14551"
                 inputMethodHints:       Qt.ImhDigitsOnly
                 validator:              IntValidator { bottom: 1; top: 65535 }
             }
@@ -101,7 +101,7 @@ Rectangle {
                 text:      qsTr("Dengarkan")
                 pointSize: _smallFont
                 onClicked: {
-                    _root._error = agriManager.connectSitlUdp(parseInt(udpPort.text)) ? "" : qsTr("Port UDP tidak valid")
+                    _root._error = sitl.connectSitlUdp(parseInt(udpPort.text)) ? "" : qsTr("Port UDP tidak valid")
                 }
             }
         }

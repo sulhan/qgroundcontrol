@@ -5,6 +5,8 @@ import QGroundControl
 import QGroundControl.Controls
 import QGroundControl.FactControls
 
+import Iteragri.UI
+
 /// Editor panel for SprayComplexItem (right-hand mission item list in Plan view).
 Rectangle {
     id:     _root
@@ -49,6 +51,20 @@ Rectangle {
 
     QGCPalette { id: qgcPal; colorGroupEnabled: true }
 
+    /// Section title that cannot be collapsed (SectionHeader is a CheckBox: one accidental
+    /// tap hides the whole section, which looked like the spray fields had disappeared).
+    component Heading: ColumnLayout {
+        id: heading
+        property string text
+        spacing: 2
+
+        QGCPalette { id: headingPal; colorGroupEnabled: true }
+
+        Item { Layout.preferredHeight: ScreenTools.defaultFontPixelWidth / 2; width: 1 }
+        QGCLabel { Layout.fillWidth: true; font.bold: true; text: heading.text }
+        Rectangle { Layout.fillWidth: true; height: 1; color: headingPal.text }
+    }
+
     ColumnLayout {
         id:      editorColumn
         spacing: _margin
@@ -76,8 +92,7 @@ Rectangle {
         }
 
         // ------------------------------------------------------------- spray settings
-        SectionHeader {
-            id:               settingsHeader
+        Heading {
             Layout.fillWidth: true
             text:             qsTr("Parameter semprot")
         }
@@ -85,28 +100,25 @@ Rectangle {
         ColumnLayout {
             Layout.fillWidth: true
             spacing:          _margin
-            visible:          settingsHeader.checked
 
-            LabelledFactTextField { Layout.fillWidth: true; fact: missionItem.swathWidth;   textFieldPreferredWidth: _fieldWidth }
-            LabelledFactTextField { Layout.fillWidth: true; fact: missionItem.sprayHeight;  textFieldPreferredWidth: _fieldWidth }
-            LabelledFactComboBox  {
+            FactStepper { Layout.fillWidth: true; fact: missionItem.swathWidth }
+            FactStepper { Layout.fillWidth: true; fact: missionItem.sprayHeight }
+            FactSegmented {
                 Layout.fillWidth: true
                 label:            qsTr("Acuan ketinggian")
                 fact:             missionItem.altitudeMode
-                indexModel:       false
             }
-            LabelledFactTextField { Layout.fillWidth: true; fact: missionItem.spraySpeed;   textFieldPreferredWidth: _fieldWidth }
-            LabelledFactTextField { Layout.fillWidth: true; fact: missionItem.doseRate;     textFieldPreferredWidth: _fieldWidth }
-            LabelledFactTextField { Layout.fillWidth: true; fact: missionItem.tankCapacity; textFieldPreferredWidth: _fieldWidth }
+            FactStepper { Layout.fillWidth: true; fact: missionItem.spraySpeed }
+            FactStepper { Layout.fillWidth: true; fact: missionItem.doseRate }
+            FactStepper { Layout.fillWidth: true; fact: missionItem.tankCapacity }
 
             RowLayout {
                 Layout.fillWidth: true
                 spacing:          _margin
 
-                LabelledFactTextField {
-                    Layout.fillWidth:        true
-                    fact:                    missionItem.laneAngle
-                    textFieldPreferredWidth: _fieldWidth
+                FactStepper {
+                    Layout.fillWidth: true
+                    fact:             missionItem.laneAngle
                 }
                 QGCButton {
                     text:      qsTr("Auto")
@@ -126,7 +138,7 @@ Rectangle {
         SectionHeader {
             id:               advancedHeader
             Layout.fillWidth: true
-            text:             qsTr("Margin & lanjutan")
+            text:             advancedHeader.checked ? qsTr("Margin & lanjutan (ketuk untuk tutup)") : qsTr("Margin & lanjutan (ketuk untuk buka)")
             checked:          false
         }
 
@@ -135,14 +147,13 @@ Rectangle {
             spacing:          _margin
             visible:          advancedHeader.checked
 
-            LabelledFactTextField { Layout.fillWidth: true; fact: missionItem.edgeMargin;     textFieldPreferredWidth: _fieldWidth }
-            LabelledFactTextField { Layout.fillWidth: true; fact: missionItem.obstacleMargin; textFieldPreferredWidth: _fieldWidth }
-            LabelledFactTextField { Layout.fillWidth: true; fact: missionItem.minSegment;     textFieldPreferredWidth: _fieldWidth }
+            FactStepper { Layout.fillWidth: true; fact: missionItem.edgeMargin }
+            FactStepper { Layout.fillWidth: true; fact: missionItem.obstacleMargin }
+            FactStepper { Layout.fillWidth: true; fact: missionItem.minSegment }
         }
 
         // ------------------------------------------------------------- obstacles
-        SectionHeader {
-            id:               obstacleHeader
+        Heading {
             Layout.fillWidth: true
             text:             qsTr("Zona larangan (%1)").arg(missionItem.obstacles.count)
         }
@@ -150,7 +161,6 @@ Rectangle {
         ColumnLayout {
             Layout.fillWidth: true
             spacing:          _margin
-            visible:          obstacleHeader.checked
 
             QGCLabel {
                 Layout.fillWidth: true
@@ -199,8 +209,7 @@ Rectangle {
         }
 
         // ------------------------------------------------------------- summary
-        SectionHeader {
-            id:               summaryHeader
+        Heading {
             Layout.fillWidth: true
             text:             qsTr("Ringkasan rencana")
             visible:          _fieldValid
@@ -227,7 +236,7 @@ Rectangle {
             columns:          2
             columnSpacing:    _margin * 2
             rowSpacing:       _margin / 2
-            visible:          _fieldValid && summaryHeader.checked && !_hasError
+            visible:          _fieldValid && !_hasError
 
             QGCLabel { text: qsTr("Area tersemprot") }
             QGCLabel { text: qsTr("%1 ha").arg(missionItem.coveredAreaHa.toFixed(2)); Layout.alignment: Qt.AlignRight }
@@ -263,7 +272,7 @@ Rectangle {
         QGCLabel {
             Layout.fillWidth: true
             wrapMode:         Text.WordWrap
-            visible:          _fieldValid && !_hasError && summaryHeader.checked
+            visible:          _fieldValid && !_hasError
             font.pointSize:   ScreenTools.smallFontPointSize
             text:             qsTr("Titik R1, R2, ... di peta = perkiraan posisi tangki habis. Waktu belum termasuk takeoff, perjalanan ke lahan, dan isi ulang.")
         }

@@ -7,10 +7,14 @@
 #include "QGCOptions.h"
 
 class AgriManager;
+class CargoManager;
 class ComplexMissionItem;
 class CustomPlugin;
+class MissionModule;
 class PlanCreator;
+class ProfileManager;
 class QQmlApplicationEngine;
+class SitlConnector;
 
 Q_DECLARE_LOGGING_CATEGORY(CustomLog)
 
@@ -29,16 +33,20 @@ private:
 
 /*===========================================================================*/
 
-/// \brief Core plugin of the agricultural build of QGroundControl.
+/// \brief Core plugin of Iteragri (QGroundControl custom build).
 ///
-/// Adds the "Penyemprotan" spray pattern to Plan view, the agri status/fleet panels
-/// to Fly view (via FlyViewCustomLayer.qml override) and routes the agri telemetry.
+/// Mission types are MissionModule objects (agri spraying, cargo delivery, ...) kept by
+/// ProfileManager. Every module adds its patterns/templates to Plan view and its status
+/// to the profile-agnostic Fly view (toolbar pill, bottom strip, fleet panel).
 class CustomPlugin : public QGCCorePlugin
 {
     Q_OBJECT
 
-    /// Agri manager for QML: QGroundControl.corePlugin.agri
-    Q_PROPERTY(QObject *agri READ agri CONSTANT)
+    /// QML: QGroundControl.corePlugin.agri / .cargo / .profiles / .sitl
+    Q_PROPERTY(QObject *agri     READ agri     CONSTANT)
+    Q_PROPERTY(QObject *cargo    READ cargo    CONSTANT)
+    Q_PROPERTY(QObject *profiles READ profiles CONSTANT)
+    Q_PROPERTY(QObject *sitl     READ sitl     CONSTANT)
 
 public:
     explicit CustomPlugin(QObject *parent = nullptr);
@@ -46,6 +54,9 @@ public:
     static QGCCorePlugin *instance();
 
     QObject *agri() const;
+    QObject *cargo() const;
+    QObject *profiles() const;
+    QObject *sitl() const;
 
     // Overrides from QGCCorePlugin
     QGCOptions *options() final { return _options; }
@@ -63,8 +74,14 @@ public:
     QList<PlanCreator *> planCreators(PlanMasterController *planMasterController) final;
 
 private:
+    void _createModules();
+    QList<MissionModule *> _orderedModules() const;
+
     CustomOptions *_options = nullptr;
+    ProfileManager *_profileManager = nullptr;
     AgriManager *_agriManager = nullptr;
+    CargoManager *_cargoManager = nullptr;
+    SitlConnector *_sitlConnector = nullptr;
     QQmlApplicationEngine *_qmlEngine = nullptr;
     class CustomOverrideInterceptor *_urlInterceptor = nullptr;
 };
