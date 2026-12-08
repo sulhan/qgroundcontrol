@@ -8,25 +8,18 @@
 
 QGC_LOGGING_CATEGORY(AgriLog, "Custom.Agri")
 
+namespace {
+constexpr const char *kModuleId = "agri";
+}
+
 AgriVehicleStatus::AgriVehicleStatus(Vehicle *vehicle, QObject *parent)
-    : QObject(parent)
-    , _vehicle(vehicle)
-    , _vehicleId(vehicle ? vehicle->id() : 0)
+    : MissionVehicleStatus(QLatin1String(kModuleId), vehicle, AgriProtocol::kTelemetryTimeoutMs, parent)
 {
-    _timeoutTimer.setInterval(1000);
-    _timeoutTimer.setSingleShot(false);
-    (void) connect(&_timeoutTimer, &QTimer::timeout, this, &AgriVehicleStatus::_checkTimeout);
-    _timeoutTimer.start();
-}
-
-Vehicle *AgriVehicleStatus::vehicle() const
-{
-    return _vehicle.data();
-}
-
-QObject *AgriVehicleStatus::vehicleObject() const
-{
-    return _vehicle.data();
+    // canResume and the generic status depend on the telemetry flag too
+    (void) connect(this, &MissionVehicleStatus::telemetryAvailableChanged, this, &AgriVehicleStatus::stateChanged);
+    (void) connect(this, &AgriVehicleStatus::stateChanged,      this, &MissionVehicleStatus::statusChanged);
+    (void) connect(this, &AgriVehicleStatus::valuesChanged,     this, &MissionVehicleStatus::statusChanged);
+    (void) connect(this, &AgriVehicleStatus::breakpointChanged, this, &MissionVehicleStatus::statusChanged);
 }
 
 double AgriVehicleStatus::tankPercent() const
@@ -35,11 +28,6 @@ double AgriVehicleStatus::tankPercent() const
         return -1.0;
     }
     return qBound(0.0, (_tankLiters / _tankCapacity) * 100.0, 100.0);
-}
-
-bool AgriVehicleStatus::needsAttention() const
-{
-    return (_state == TankEmpty) || (_state == LandedWait) || (_state == Ready) || (_state == Fault) || (_state == Paused);
 }
 
 QString AgriVehicleStatus::stateName(int state)
@@ -59,16 +47,175 @@ QString AgriVehicleStatus::stateName(int state)
     }
 }
 
+/*---------------------------------------------------------------------------*/
+// MissionVehicleStatus
+
+QString AgriVehicleStatus::stateText() const
+{
+    return telemetryAvailable() ? stateName(_state) : tr("Menunggu data agri");
+}
+
+int AgriVehicleStatus::stateKind() const
+{
+    if (!telemetryAvailable()) {
+        return KindNeutral;
+    }
+    switch (_state) {
+    case Spraying:
+    case Resuming:
+        return KindActive;
+    case Paused:
+    case TankEmpty:
+    case Returning:
+    case LandedWait:
+        return KindWarning;
+    case Ready:
+        return KindReady;
+    case Fault:
+        return KindFault;
+    case Done:
+        return KindDone;
+    default:
+        return KindNeutral;
+    }
+}
+
+bool AgriVehicleStatus::needsAttention() const
+{
+    if (!telemetryAvailable()) {
+        return false;
+    }
+    return (_state == TankEmpty) || (_state == LandedWait) || (_state == Ready) || (_state == Fault) || (_state == Paused);
+}
+
+QString AgriVehicleStatus::progressText() const
+{
+    return telemetryAvailable() ? tr("%1 ha").arg(num(_areaHa, 2)) : QString();
+}
+
+QVariantList AgriVehicleStatus::cells() const
+{
+    const bool tlm = telemetryAvailable();
+    QVariantList list;
+
+    // Tank
+    const double pct = tankPercent();
+    int tankLevel = LevelNormal;
+    if (tlm && (pct >= 0.0)) {
+        tankLevel = (pct < 15.0) ? LevelDanger : ((pct < 35.0) ? LevelWarning : LevelGood);
+    }
+    list.append(makeCell(tr("Tangki"),
+                         tlm ? num(_tankLiters, 1) : QStringLiteral("-"),
+                         (_tankCapacity > 0.0) ? tr("/ %1 L").arg(num(_tankCapacity, 0)) : QStringLiteral("L"),
+                         tankLevel,
+                         (tlm && (pct >= 0.0)) ? pct / 100.0 : -1.0));
+
+    // Flow
+    list.append(makeCell(tr("Debit"), tlm ? num(_flowLpm, 1) : QStringLiteral("-"), tr("L/mnt")));
+
+    // Area sprayed
+    list.append(makeCell(tr("Luas"), tlm ? num(_areaHa, 2) : QStringLiteral("-"), tr("ha")));
+
+    // Float switch
+    QString floatText = QStringLiteral("-");
+    int floatLevel = LevelNormal;
+    if (tlm && _floatKnown) {
+        floatText  = _floatHasLiquid ? tr("Ada") : tr("Kosong");
+        floatLevel = _floatHasLiquid ? LevelGood : LevelDanger;
+    }
+    list.append(makeCell(tr("Pelampung"), floatText, QString(), floatLevel));
+
+    // Obstacle radar
+    QString obstText = QStringLiteral("-");
+    QString obstUnit;
+    int obstLevel = LevelNormal;
+    if (tlm) {
+        if (_obstacleDistance < 0.0) {
+            obstText  = tr("Aman");
+            obstLevel = LevelGood;
+        } else {
+            obstText  = num(_obstacleDistance, 1);
+            obstUnit  = QStringLiteral("m");
+            obstLevel = (_obstacleDistance < 5.0) ? LevelDanger : ((_obstacleDistance < 10.0) ? LevelWarning : LevelNormal);
+        }
+    }
+    list.append(makeCell(tr("Rintangan"), obstText, obstUnit, obstLevel));
+
+    if (tlm && hasBreakpoint()) {
+        list.append(makeCell(tr("Titik henti"), tr("WP %1").arg(_breakpointWp), QString(), LevelWarning));
+    }
+    return list;
+}
+
+bool AgriVehicleStatus::_canPause() const
+{
+    return telemetryAvailable() && ((_state == Spraying) || (_state == Resuming));
+}
+
+bool AgriVehicleStatus::_canRefill() const
+{
+    return telemetryAvailable() && ((_state == Spraying) || (_state == Paused));
+}
+
+bool AgriVehicleStatus::_canClearBreakpoint() const
+{
+    return telemetryAvailable() && hasBreakpoint()
+           && ((_state == Idle) || (_state == LandedWait) || (_state == Ready) || (_state == Done));
+}
+
+QVariantList AgriVehicleStatus::actions() const
+{
+    QVariantList list;
+    list.append(makeAction(QStringLiteral("resume"), tr("Lanjut semprot"), QStringLiteral("/iteragri/icons/play.svg"),
+                           canResume(), ConfirmHold,
+                           tr("Drone akan lepas landas dan terbang ke titik henti, lalu lanjut menyemprot.")));
+    list.append(makeAction(QStringLiteral("pause"), tr("Jeda"), QStringLiteral("/iteragri/icons/pause.svg"),
+                           _canPause(), ConfirmNone));
+    list.append(makeAction(QStringLiteral("refill"), tr("Refill sekarang"), QStringLiteral("/iteragri/icons/refill.svg"),
+                           _canRefill(), ConfirmDialog,
+                           tr("Simpan titik henti sekarang dan pulang ke titik refill?"),
+                           true /* tool strip */));
+    list.append(makeAction(QStringLiteral("clearBreakpoint"), tr("Hapus titik henti"), QStringLiteral("/iteragri/icons/trash.svg"),
+                           _canClearBreakpoint(), ConfirmDialog,
+                           tr("Titik henti dihapus. Misi berikutnya mulai dari awal. Lanjutkan?")));
+    return list;
+}
+
+QString AgriVehicleStatus::primaryActionId() const
+{
+    if (canResume()) {
+        return QStringLiteral("resume");
+    }
+    if (_canPause()) {
+        return QStringLiteral("pause");
+    }
+    return QString();
+}
+
+bool AgriVehicleStatus::triggerAction(const QString &actionId)
+{
+    if ((actionId == QLatin1String("resume")) && canResume()) {
+        resume();
+    } else if ((actionId == QLatin1String("pause")) && _canPause()) {
+        pause();
+    } else if ((actionId == QLatin1String("refill")) && _canRefill()) {
+        returnToRefill();
+    } else if ((actionId == QLatin1String("clearBreakpoint")) && _canClearBreakpoint()) {
+        clearBreakpoint();
+    } else {
+        return false;
+    }
+    return true;
+}
+
+/*---------------------------------------------------------------------------*/
+// Telemetry
+
 void AgriVehicleStatus::handleNamedValue(const QString &name, float value)
 {
     using namespace AgriProtocol;
 
-    _lastRx.restart();
-    if (!_telemetryAvailable) {
-        _telemetryAvailable = true;
-        emit telemetryAvailableChanged(true);
-        emit stateChanged();   // canResume depends on telemetryAvailable
-    }
+    noteTelemetry();
 
     if (name == QLatin1String(kNameState)) {
         _setState(static_cast<int>(std::lround(value)));
@@ -113,9 +260,10 @@ void AgriVehicleStatus::_setState(int state)
 
     // The FC owns the real breakpoint. We remember where the vehicle was when spraying
     // stopped so the operator can see it on the map (GLOBAL_POSITION_INT precision).
+    Vehicle *const v = vehicle();
     const bool wasSpraying = (previous == Spraying) || (previous == Paused);
-    if (wasSpraying && ((state == TankEmpty) || (state == Returning)) && _vehicle) {
-        _breakpointCoord = _vehicle->coordinate();
+    if (wasSpraying && ((state == TankEmpty) || (state == Returning)) && v) {
+        _breakpointCoord = v->coordinate();
         emit breakpointChanged();
     }
     if ((state == Spraying) && (previous == Resuming)) {
@@ -123,31 +271,14 @@ void AgriVehicleStatus::_setState(int state)
         emit breakpointChanged();
     }
 
-    qCDebug(AgriLog) << "vehicle" << _vehicleId << "state" << stateName(previous) << "->" << stateName(state);
+    qCDebug(AgriLog) << "vehicle" << vehicleId() << "state" << stateName(previous) << "->" << stateName(state);
     emit stateChanged();
-}
-
-void AgriVehicleStatus::_checkTimeout()
-{
-    if (_telemetryAvailable && (!_lastRx.isValid() || (_lastRx.elapsed() > AgriProtocol::kTelemetryTimeoutMs))) {
-        _telemetryAvailable = false;
-        emit telemetryAvailableChanged(false);
-        emit stateChanged();
-    }
 }
 
 void AgriVehicleStatus::_sendAction(AgriProtocol::Action action)
 {
-    Vehicle *const vehicle = _vehicle.data();
-    if (!vehicle) {
-        qCWarning(AgriLog) << "send action without vehicle" << action;
-        return;
-    }
-    qCDebug(AgriLog) << "vehicle" << _vehicleId << "action" << action;
-    vehicle->sendMavCommand(vehicle->defaultComponentId(),
-                            MAV_CMD_USER_1,
-                            true /* showError */,
-                            static_cast<float>(action));
+    qCDebug(AgriLog) << "vehicle" << vehicleId() << "action" << action;
+    sendCommand(MAV_CMD_USER_1, static_cast<float>(action));
 }
 
 void AgriVehicleStatus::resume()          { _sendAction(AgriProtocol::ActionResume); }

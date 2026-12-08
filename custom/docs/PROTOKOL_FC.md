@@ -1,12 +1,14 @@
-# Protokol GCS ↔ FC (script Lua agri)
+# Protokol GCS ↔ FC (agri dan cargo)
 
 Dokumen ini adalah kontrak antara Iteragri (QGroundControl custom) dan script Lua di flight controller ArduPilot.
-Sumber kebenaran di sisi GCS: `src/Agri/AgriProtocol.h`. Kalau salah satu diubah, ubah keduanya.
+Sumber kebenaran di sisi GCS: `src/Agri/AgriProtocol.h` (agri, bagian 1–6) dan `src/Cargo/CargoProtocol.h` (cargo, bagian 7). Kalau salah satu diubah, ubah keduanya.
+
+Profil misi di Fly view dipilih otomatis per drone dari telemetri di bawah: `AG_*` → Semprot, `WINCH_STATUS` atau `CG_*` → Cargo. Operator juga bisa memilih profil tetap di laci ⋯.
 
 ## 1. Telemetri FC → GCS
 
 Kirim dengan `gcs:send_named_float(name, value)` (pesan MAVLink `NAMED_VALUE_FLOAT`, #251), dari komponen autopilot (compid 1).
-GCS mengabaikan nama yang tidak diawali `AG_`. Jika tidak ada telemetri `AG_*` selama 3 detik, panel menampilkan "Tidak ada data agri".
+GCS mengabaikan nama yang tidak diawali `AG_`. Jika tidak ada telemetri `AG_*` selama 3 detik, status menampilkan "Menunggu data agri" dan profil Otomatis kembali ke Umum.
 
 | Nama       | Satuan | Laju disarankan | Arti |
 |------------|--------|-----------------|------|
@@ -140,3 +142,64 @@ end
 
 return update()
 ```
+
+
+## 7. Profil Cargo
+
+Cargo memakai fitur standar ArduPilot. **Script tidak wajib**; script hanya menambah data load cell dan status antar.
+
+### 7.1 Telemetri FC → GCS
+
+| Sumber | Pesan | Isi yang dipakai |
+|---|---|---|
+| ArduPilot (winch aktif, `WINCH_TYPE` ≠ 0) | `WINCH_STATUS` (#9005) | `line_length` (m), `speed` (m/s, + = mengulur), `tension` (kg), `status` (flag `MAV_WINCH_STATUS_*`) |
+| Script Lua (opsional) | `NAMED_VALUE_FLOAT` | tabel di bawah |
+
+| Nama       | Satuan | Laju | Arti |
+|------------|--------|------|------|
+| `CG_STATE` | enum   | 1–2 Hz | 0 siaga, 1 muatan terpasang, 2 menuju titik antar, 3 di titik antar, 4 menurunkan, 5 dilepas, 6 menggulung, 7 kembali, 8 selesai, 9 gangguan |
+| `CG_MASS`  | kg     | 1 Hz | Berat muatan dari load cell; −1 = tidak diketahui |
+| `CG_HOOK`  | 0/1    | 1 Hz | Sensor kait: 1 = muatan terpasang, 0 = kosong |
+
+GCS hanya menerima pesan dari komponen autopilot. Jika tidak ada data cargo selama 5 detik, status menampilkan "Cargo: menunggu data".
+
+### 7.2 Perintah GCS → FC (tombol di Fly view)
+
+| Tombol | Perintah | Parameter |
+|---|---|---|
+| Lepas muatan (tahan) | `MAV_CMD_DO_GRIPPER` (211) | p1 = 1 (gripper), p2 = 0 (`GRIPPER_ACTION_RELEASE`) |
+| Kunci gripper | `MAV_CMD_DO_GRIPPER` | p1 = 1, p2 = 1 (`GRIPPER_ACTION_GRAB`) |
+| Ulur tali 2 m | `MAV_CMD_DO_WINCH` (42600) | p1 = 1, p2 = 1 (`WINCH_RELATIVE_LENGTH_CONTROL`), p3 = +2, p4 = 0,5 |
+| Gulung tali 2 m | `MAV_CMD_DO_WINCH` | p1 = 1, p2 = 1, p3 = −2, p4 = 0,5 |
+| Stop winch | `MAV_CMD_DO_WINCH` | p1 = 1, p2 = 2 (`WINCH_RATE_CONTROL`), p3 = 0, p4 = 0 |
+
+### 7.3 Struktur misi "Antar barang"
+
+Semua NAV memakai posisi titik antar dan frame `MAV_FRAME_GLOBAL_RELATIVE_ALT`. Perintah DO dijalankan ArduPilot saat NAV sebelumnya selesai (drone tiba).
+
+```
+[DO_CHANGE_SPEED  tipe 1 (ground) atau 0 (airspeed untuk VTOL), kecepatan jelajah]   jika kecepatan > 0
+NAV_WAYPOINT      titik antar, tinggi jelajah
+[DO_VTOL_TRANSITION 3 (MC)]                                                          jika VTOL + opsi hover
+-- Mendarat & lepas --
+NAV_PAYLOAD_PLACE p1 = batas turun, tinggi jelajah
+-- Winch --
+NAV_WAYPOINT      tinggi hover
+DO_WINCH          1, 1, +panjang tali, kecepatan winch
+NAV_LOITER_TIME   ceil(panjang/kecepatan + 2) s, tinggi hover
+DO_GRIPPER        1, 0 (lepas)
+NAV_LOITER_TIME   tunggu setelah lepas
+DO_WINCH          1, 1, −panjang tali, kecepatan winch
+NAV_LOITER_TIME   ceil(panjang/kecepatan + 2) s
+-- Lepas di udara --
+NAV_WAYPOINT      tinggi lepas
+DO_GRIPPER        1, 0 (lepas)
+NAV_LOITER_TIME   tunggu setelah lepas
+-- penutup --
+NAV_WAYPOINT      titik antar, tinggi jelajah
+[DO_VTOL_TRANSITION 4 (FW)]                                                          jika VTOL + opsi hover
+```
+
+Hal yang perlu dicek di SITL sebelum terbang:
+- `NAV_PAYLOAD_PLACE` dan `DO_WINCH` di misi didukung ArduCopter. Untuk ArduPlane/QuadPlane, cek dukungan di versi firmware yang dipakai, termasuk `NAV_LOITER_TIME` dalam mode VTOL setelah `DO_VTOL_TRANSITION`.
+- Arah tanda panjang tali (`+` = mengulur) dan kecepatan winch sesuai backend winch (`WINCH_TYPE`).
