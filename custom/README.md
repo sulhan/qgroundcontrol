@@ -1,0 +1,258 @@
+# Iteragri: QGroundControl 5.1 custom untuk drone semprot ArduPilot
+
+Overlay *custom build* resmi QGroundControl. Satu source untuk **Windows** dan **Android** (juga Linux/macOS).
+Isi paket:
+
+```
+custom/                                   -> root repo QGC sebagai folder custom/
+.github/workflows/iteragri-windows.yml    -> root repo QGC, folder .github/workflows/
+```
+
+## Fitur
+
+**Alur halaman** (dibuka oleh `src/Shell/IteragriMainWindow.qml`, dimuat lewat `CustomPlugin::createRootWindow`)
+
+```
+Login ──► Home (carousel misi) ──► Masuk ──► Halaman misi (Terbang | Rencana)
+  │  ├─ Daftar                │                 └─ logo = kembali ke Home
+  │  └─ Lupa kata sandi       ├─ Akun
+  │                           ├─ Setting   = pengaturan aplikasi QGC (Comm Links, peta, video, ...)
+  │                           ├─ Aircraft  = multi-drone: Ringkasan, Sistem semprot, Konfigurasi QGC
+  │                           └─ Log       = Analyze Tools QGC (log viewer, onboard logs, MAVLink, ...)
+```
+
+- **Login:** username / email / no. telepon, kata sandi (tombol lihat), captcha gambar, *Ingat saya*, tautan *Lupa kata sandi?* dan *Daftar*. Backend belum ada: **Masuk langsung membuka Home** (captcha tidak divalidasi).
+- **Daftar, Lupa kata sandi, Akun:** halaman sudah ada, isinya menyusul bersama server login.
+- **Home:** logo di kiri atas, jumlah drone terhubung di kanan atas, carousel misi **Agriculture, Cargo, Window Cleaning, Corridor** (geser atau tombol **< >**, tidak auto-slide, gambar drone per misi), tombol **Masuk**, dan tombol **Akun / Setting / Aircraft / Log** di bawah.
+  - Tahap ini hanya **Agriculture** yang punya halaman misi. Misi lain membuka halaman *tahap berikutnya*.
+- **Setting / Aircraft / Log** punya tombol kembali. Kalau dibuka dari halaman misi (mis. *Kelola koneksi*), tombol kembali ke halaman misi.
+- Semua fungsi navigasi QGC (`showSettingsTool`, `showVehicleConfig`, `showAnalyzeTool`, ...) diarahkan ke halaman di atas, jadi pesan QGC seperti "buka Vehicle Setup" tetap berfungsi.
+
+**Halaman Agriculture (Terbang)**
+- **Bar atas:** logo (ke Home), tab **Terbang | Rencana**, tombol **pilih drone** (menggantikan tulisan *Disconnected*), pill status misi, mode terbang, lalu indikator **GPS/RTK, Telemetri, Remote, Baterai, Pesan**. Indikator **selalu tampil**; tanpa data isinya `-`.
+  - Tombol pilih drone membuka daftar **drone terhubung** (ketuk untuk menjadikan drone aktif) dan **koneksi terdaftar** di Setting → Comm Links (*Hubungkan* / *Putuskan*, plus drone yang terdengar di koneksi itu; ketuk koneksi untuk memilih dronenya), lalu *Status & arming* dan *Kelola koneksi*.
+  - Jika satu System ID terdengar lewat beberapa koneksi (mis. beberapa SITL yang semuanya SYSID 1), muncul peringatan: QGC menganggapnya satu drone, jadi drone lain tidak bisa dipilih sampai System ID-nya dibedakan.
+  - Ikon pesan (lonceng) membuka halaman status QGC: arm/disarm, health check, pesan kendaraan.
+- **Strip data panjang** di bawah bar atas (dipindah dari kiri bawah): Tinggi, Jarak, Kec. H, Kec. V, Waktu terbang, Tangki, Debit, Luas, Pelampung, Rintangan, Titik henti. Semua kolom selalu tampil.
+- **Kiri:** tombol aksi QGC (Lepas landas, Mendarat, Pulang, Jeda, Aksi, *Refill sekarang*) bergaya DJI: bulat, **gelap semi transparan**, ikon putih.
+- **Kanan:** tombol besar **Mulai / Jeda / Lanjut**. Aksi misi QGC dikonfirmasi dengan slider QGC di bar atas; aksi agri (mis. *Lanjut semprot*) ditahan 1,5 detik.
+- **Panel armada** (muncul jika 2 drone atau lebih), kompas QGC di kanan bawah, penanda **Henti #id** di peta.
+- Tidak ada lagi tombol setting ⋯ dan form *Koneksi uji (SITL)*: setting ada di halaman Setting, koneksi di tombol pilih drone / Comm Links.
+
+**Halaman Agriculture (Rencana)**
+- Bar atas juga punya tombol **pilih drone**: rencana di-upload ke / di-download dari drone aktif.
+- Panel kanan QGC yang selalu terbuka diganti menu **Penyemprotan** (tombol di bar atas). Menu ini muncul dari kanan dan juga terbuka sendiri saat rencana baru dibuat atau item dipilih di peta. Isinya:
+  - pilihan **Misi / Pagar / Rally** (pindah dari bar atas),
+  - ringkasan semua pola semprot: luas lahan, jalur, cairan, isi ulang, jarak, waktu,
+  - isi panel QGC apa adanya: Plan Info, template, Defaults, daftar item misi + editor, pagar, rally.
+- Saat menu tertutup, peta tampil penuh. Angka diatur dengan stepper **− / +**.
+- Template rencana di halaman Agriculture hanya **Penyemprotan** + pola QGC (Survey, Corridor Scan, Structure Scan).
+
+**Aircraft (multi-drone)**
+- Kiri: daftar drone terhubung (ketuk = drone aktif, isi kanan ikut berganti) dan koneksi terdaftar (Hubungkan / Putuskan; ketuk koneksi untuk memilih dronenya).
+- Kanan, per drone:
+  - **Ringkasan:** firmware, koneksi, SYSID, mode, arming, baterai, GPS, tinggi, kecepatan, dan sensor semprot.
+  - **Sistem semprot:** status script agri (lihat di bawah), parameter `SPRAY_*` dan parameter script Lua `AGR_*`. Parameter yang belum ada di daftar QGC bisa dimuat ulang dengan *Muat ulang dari FC*.
+  - **Konfigurasi:** Vehicle Setup QGC (kalibrasi, radio, flight mode, parameter, ...).
+
+**Profil misi (multi-misi)**
+- Setiap jenis misi adalah satu *modul* C++ (`MissionModule`). Modul yang ada: **Semprot** (agri) dan **Cargo** (kode cargo sudah ada, halamannya menyusul).
+- Halaman misi menentukan profilnya; halaman Agriculture = profil Semprot.
+
+**Branding Iteragri**
+- Nama aplikasi **Iteragri** (bukan lagi "Iteragri Daily"): `Iteragri.exe`, installer `Iteragri-installer-AMD64.exe`, dan package Android `com.iteragri.gcs`.
+  - Build ditandai rilis (`QGC_STABLE_BUILD=ON`). Akibatnya folder setting berpindah dari "Iteragri Daily" ke "Iteragri": koneksi di Comm Links perlu dibuat ulang sekali. Cek versi baru ke server QGC dimatikan.
+- Logo Iteragri dipakai untuk icon Windows (exe + installer), icon launcher Android (legacy + adaptive), splash Android, login, Home, dan toolbar.
+- Tema biru muda sebagai default; tema gelap memakai navy yang serasi (Settings → General → Color Scheme).
+- UI ringkas: skala default 85% di Windows dan 75% di Android (Settings → General → *UI Scaling*).
+
+**Pola "Penyemprotan"** (Rencana → Pola, dan template *New Plan*)
+- Batas lahan digambar dengan Polygon Tools (Basic/Trace) atau dimuat dari KML/SHP. Zona larangan bisa ditambah dan diedit; jalur semprot dan transit menjaga jarak margin dari zona ini.
+- Parameter (stepper): lebar semprot, tinggi, acuan ketinggian (relatif home / terrain-radar), kecepatan, dosis L/ha, kapasitas tangki, sudut lajur (**Auto** = jumlah lajur paling sedikit), dan margin.
+- Rute snake per sel dengan detour otomatis di sekitar rintangan, dimulai dari sudut terdekat dengan home.
+- Ringkasan: luas, liter, jumlah isi ulang, debit, waktu. Titik **R1, R2, …** di peta = perkiraan posisi tangki habis.
+- Misi: `DO_CHANGE_SPEED`, lalu `NAV_WAYPOINT` dengan `DO_SPRAYER` on/off tepat di awal dan akhir tiap leg semprot.
+- Fly view: penanda **"Henti #id"** di peta untuk posisi tiap drone saat berhenti menyemprot.
+
+**Pola "Antar barang"** (cargo; Rencana → Pola, dan template *New Plan*)
+- Titik antar = penanda **C** di peta (bisa diseret).
+- Parameter: tinggi dan kecepatan jelajah, serta cara antar:
+
+| Cara antar | Urutan misi (setelah `NAV_WAYPOINT` ke titik antar di tinggi jelajah) | Kebutuhan FC |
+|---|---|---|
+| **Mendarat & lepas** | `NAV_PAYLOAD_PLACE` (turun sampai menyentuh tanah, gripper membuka, naik lagi) | Gripper (`GRIP_*`), firmware yang mendukung payload place |
+| **Turunkan dengan winch** | WP tinggi hover → `DO_WINCH` ulur → `LOITER_TIME` → `DO_GRIPPER` lepas → `LOITER_TIME` → `DO_WINCH` gulung → `LOITER_TIME` | Winch (`WINCH_*`) + gripper |
+| **Lepas di udara** | WP tinggi lepas → `DO_GRIPPER` lepas → `LOITER_TIME` | Gripper |
+
+- Setelah antar, drone naik lagi ke tinggi jelajah di atas titik antar. Template *New Plan* menambahkan takeoff dan RTL.
+- **VTOL:** opsi *Hover VTOL saat antar* menyisipkan `DO_VTOL_TRANSITION` ke mode multicopter sebelum turun dan kembali ke fixed-wing setelahnya.
+- Validasi: tali winch harus lebih pendek dari tinggi hover, dan tinggi hover tidak boleh melebihi tinggi jelajah. Ada peringatan jika muatan masih menggantung lebih dari 3 m saat dilepas, atau batas turun lebih kecil dari tinggi jelajah.
+- Status cargo (Muatan, Tali winch, Tegangan, Winch) dan aksi (*Lepas muatan*, *Kunci gripper*, *Ulur/Gulung tali*, *Stop winch*) sudah ada di C++. Tampilannya dipasang saat halaman misi Cargo dibuat.
+
+Kontrak telemetri dan perintah dengan FC (agri dan cargo): **[docs/PROTOKOL_FC.md](docs/PROTOKOL_FC.md)**.
+
+## Build Windows dan Android di GitHub Actions
+
+1. Di fork `qgroundcontrol` (branch `Stable_V5.1`), salin `custom/` ke root repo dan `.github/workflows/iteragri-windows.yml` ke `.github/workflows/`. Commit dan push.
+2. Di tab **Actions**:
+   - **Iteragri Windows** → *Run workflow*. Hasilnya artifact `Iteragri-installer-AMD64`.
+   - **Android** (workflow bawaan QGC) → *Run workflow*. Hasilnya artifact `.apk`.
+   - Matikan workflow bawaan **Windows**: pilih workflow-nya → menu `…` → *Disable workflow*.
+
+Kenapa workflow Windows bawaan selalu gagal: `QGC_APP_NAME` juga menentukan nama file executable dan installer. Workflow `windows.yml` bawaan QGC mengecek path tetap `QGroundControl.exe` dan meng-upload `QGroundControl-installer-AMD64.exe`, sehingga gagal setelah compile berhasil. `iteragri-windows.yml` menjalankan build yang sama (action, Qt, GStreamer, dan installer NSIS yang sama) dengan nama `Iteragri`. Workflow ini juga memasang installer secara silent dan memastikan `bin\Iteragri.exe` ada.
+
+Kalau nama aplikasi diganti lagi, ubah `QGC_APP_NAME` di `cmake/CustomOverrides.cmake` **dan** `APP_NAME` di `iteragri-windows.yml`. Workflow akan berhenti dengan pesan jelas bila keduanya tidak sama.
+
+Catatan Android: package name sekarang `com.iteragri.gcs`, sehingga terpasang sebagai aplikasi baru di samping versi lama `com.agrigcs.qgroundcontrol`. Uninstall versi lama secara manual.
+
+## Uji dengan SITL di komputer
+
+| Cara menjalankan SITL | Cara konek di Iteragri |
+|---|---|
+| `sim_vehicle.py -v ArduCopter` (dengan MAVProxy, default) | Otomatis: UDP 14550 selalu mendengarkan. Tidak perlu apa-apa |
+| SITL tanpa MAVProxy (`--no-mavproxy`, `arducopter --model …`, SITL dari Mission Planner) | Setting → Comm Links → *Add* → TCP `127.0.0.1` port `5760`, lalu **Hubungkan** dari tombol pilih drone |
+| Iteragri di tablet Android, SITL di komputer | Comm Links → TCP `<IP komputer>` port `5762`/`5763`, **atau** MAVProxy `--out=udp:<IP tablet>:14550` (otomatis) |
+| Output MAVProxy kedua / port custom | Comm Links → UDP, port `14551` (atau port lain) |
+
+- Koneksi yang dibuat di Comm Links muncul di tombol pilih drone dan di halaman Aircraft.
+- Windows akan meminta izin firewall saat pertama kali membuka port UDP; pilih *Allow*.
+- **Multi-drone SITL: tiap instance wajib punya System ID berbeda.** Contoh: `sim_vehicle.py -v ArduCopter --count 3 --auto-sysid`, atau set `SYSID_THISMAV` (ArduPilot 4.6) / `MAV_SYSID` (4.7) = 1, 2, 3 di tiap instance lalu reboot. Kalau semua SYSID 1, QGC menggabungkan semuanya menjadi *Drone 1* (Iteragri menampilkan peringatan). Instance ke-n membuka TCP `5760 + 10·n`.
+
+## Script Lua FC + data dummy (uji tampilan sensor)
+
+File di `custom/fc/`:
+
+```
+fc/scripts/iteragri_agri.lua                       -> script agri (tangki, debit, pelampung, rintangan, titik henti, refill/resume)
+fc/scripts/modules/MAVLink/mavlink_msgs.lua         -> modul MAVLink ArduPilot (untuk tombol GCS), disalin apa adanya dari ArduPilot Copter-4.6.3 (GPLv3)
+fc/scripts/modules/MAVLink/mavlink_msg_COMMAND_LONG.lua
+fc/scripts/modules/MAVLink/mavlink_msg_COMMAND_ACK.lua
+fc/test/test_iteragri_agri.py                       -> uji script di PC (pip install lupa)
+```
+
+Pasang:
+1. Salin isi `fc/scripts/` ke folder `APM/scripts/` di SD card FC. Untuk SITL: ke folder `scripts/` di folder kerja SITL (folder tempat `sim_vehicle.py` dijalankan).
+2. Set `SCR_ENABLE = 1` (disarankan `SCR_HEAP_SIZE = 200000` di SITL), lalu reboot. Lalu di Iteragri: **Aircraft → Sistem semprot → Muat ulang parameter**. Parameter `AGR_*` dibuat script setelah FC menyala; jika QGC memuat daftar parameter sebelum itu (mis. FC di-reboot saat QGC tetap terhubung), `AGR_*` belum ada di QGC (tulisan "belum ada di FC").
+   - Kartu **Status script agri** di halaman itu memeriksa: data `AG_*` diterima?, `SCR_ENABLE` ada / 0 / 1?, parameter `AGR_*` sudah dimuat?, dan menampilkan pesan FC tentang Lua/AGR (error Lua muncul di sini). Tombolnya: *Aktifkan scripting*, *Muat ulang parameter*, *Reboot FC*, dan pilihan sumber data `AGR_DUMMY`.
+   - Lokasi file: SD card `APM/scripts/`; SITL `sim_vehicle.py`: `scripts/` di folder tempat perintah dijalankan; Mission Planner SITL: `Documents\Mission Planner\sitl\scripts\`.
+3. Pilih sumber data dengan **`AGR_DUMMY`** (Aircraft → Sistem semprot):
+
+| AGR_DUMMY | Mode | Drone digerakkan? |
+|---|---|---|
+| 0 (default) | Sensor asli: debit/tangki dari fuel-flow monitor `BATTn` (`AGR_FLOW_IDX`), pelampung GPIO (`AGR_FLT_PIN`), rintangan dari rangefinder depan. Sensor yang tidak ada diperkirakan | Ya: RTL saat tangki habis, RESUME = arm, takeoff, ke titik henti, AUTO |
+| **1** | **Demo tampilan**: semua sensor diisi data dummy dan berputar melewati semua state (menyemprot, rintangan, tangki habis, kembali, isi ulang, siap lanjut, menuju titik henti, selesai, gangguan) ± 2,5 menit per putaran | **Tidak**. Aman dipakai di meja atau SITL, armed maupun tidak |
+| 2 | SITL: sensor dummy mengikuti terbang sungguhan (leg semprot misi AUTO, kecepatan) | Ya, sama dengan mode 0 |
+
+- Untuk cek tampilan: `AGR_DUMMY = 1`, tidak perlu terbang. Di state **Siap lanjut**, tombol besar *Lanjut semprot* (tahan 1,5 detik) langsung dijawab script. Tanpa tombol pun demo lanjut sendiri setelah 30 detik.
+- Saat memakai data dummy, FC mengirim pesan "DATA DUMMY" setiap 30 detik supaya tidak tertukar dengan data asli.
+- Data penerbangan (tinggi, kecepatan, GPS, baterai, mode) selalu dari FC/SITL itu sendiri.
+- Detail parameter dan perilaku: [docs/PROTOKOL_FC.md](docs/PROTOKOL_FC.md) bagian 8.
+
+## Build lokal (opsional)
+
+Butuh Qt **6.11.1**, CMake ≥ 3.25, dan Ninja. Windows: MSVC 2022 + Qt `msvc2022_64`. Android: SDK/NDK r27c, JDK 21, Qt `android_arm64_v8a`.
+
+```bash
+git clone --branch Stable_V5.1 https://github.com/mavlink/qgroundcontrol.git
+cp -r custom qgroundcontrol/custom
+cd qgroundcontrol
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=<Qt>/6.11.1/<arch>
+cmake --build build && cmake --install build
+```
+
+Uji engine saja:
+```bash
+g++ -std=c++17 -Isrc/Agri test/SprayPlannerTest.cc src/Agri/SprayPlanner.cc -o spraytest && ./spraytest
+g++ -std=c++17 -Isrc/Cargo test/CargoPlannerTest.cc src/Cargo/CargoPlanner.cc -o cargotest && ./cargotest
+```
+
+## Struktur folder
+
+```
+custom/
+├── CMakeLists.txt                  # modul QML, sumber C++, overlay Android
+├── cmake/CustomOverrides.cmake     # nama app, build rilis, package, icon Windows, ArduPilot-only
+├── custom.qrc                      # override QML/ikon QGC, ikon & gambar misi Iteragri, metadata JSON
+├── res/branding/ res/icons/        # logo Iteragri, set ikon (SVG putih, diwarnai QGC)
+├── res/missions/                   # gambar drone per misi untuk carousel Home
+├── res/json/                       # metadata parameter pola semprot dan antar barang
+├── deploy/windows/  android/res/   # icon installer/launcher, splash
+├── fc/                             # script Lua FC + modul MAVLink + uji script
+├── src/CustomPlugin.*              # plugin: root window, modul misi, tema, skala UI, hook MAVLink, interceptor
+├── src/Shell/                      # Iteragri.Shell: root window, login, daftar, lupa sandi, Home,
+│                                   #   Akun, Setting, Aircraft, Log
+├── src/Core/                       # kerangka profil: MissionModule, MissionVehicleStatus, ProfileManager
+├── src/Agri/                       # modul semprot: engine rute, item misi, status AG_*
+├── src/Cargo/                      # modul cargo: CargoPlanner, item "Antar barang", status winch/gripper
+│   └── qml/                        #   editor, visual peta, halaman parameter (Iteragri.Cargo)
+├── src/UI/                         # komponen bersama (Iteragri.UI): tab, pilih drone, tile indikator,
+│                                   #   strip data, pill, tombol besar, armada, header halaman, stepper
+├── src/Overrides/                  # salinan file QGC 5.1 yang diubah (ditandai ITERAGRI:)
+│   ├── Toolbar/FlyViewToolBar.qml, PlanViewToolBar.qml
+│   ├── Controls/ToolStrip.qml, ToolStripHoverButton.qml
+│   └── FlyView/FlyViewBottomRightRowLayout.qml, FlyViewToolStripActionList.qml
+├── src/PlanView/                   # editor + visual semprot, menu Penyemprotan; PlanView.qml = salinan QGC 5.1
+├── src/FlyView/                    # overlay Fly view, halaman parameter agri
+├── test/                           # unit test engine semprot dan cargo
+└── docs/                           # protokol FC, contoh rute
+```
+
+**File QGC yang disalin dan diubah** (dari `Stable_V5.1` commit 8229b89, setiap perubahan ditandai `ITERAGRI:`):
+`MainWindow/MainWindow.qml` (→ `src/Shell/IteragriMainWindow.qml`, dimuat langsung oleh plugin), `PlanView/PlanView.qml`, `Toolbar/FlyViewToolBar.qml`, `Toolbar/PlanViewToolBar.qml`, `QmlControls/ToolStrip.qml`, `QmlControls/ToolStripHoverButton.qml`, `FlyView/FlyViewBottomRightRowLayout.qml`, `FlyView/FlyViewToolStripActionList.qml`, ditambah `FlyViewCustomLayer.qml` (memang disediakan QGC untuk custom build).
+Saat menaikkan versi QGC: salin ulang file upstream yang sama, terapkan lagi baris `ITERAGRI:`, lalu build.
+
+## Menambah jenis misi (mis. window cleaning)
+
+1. **C++:**
+   - Buat `src/<Misi>/<Misi>Manager` turunan `MissionModule`: `moduleId`, `name`, `iconSource`, `settingsQml`, `complexItemNames`, `createComplexItem`, `planCreators`, `handleMavlinkMessage`, `createStatus`.
+   - Buat `<Misi>VehicleStatus` turunan `MissionVehicleStatus`: isi `stateText`, `stateKind`, `cells`, `actions`, `triggerAction`.
+2. Jika misi punya pola rute sendiri: buat item turunan `ComplexMissionItem` (contoh paling ringkas: `CargoComplexItem`) dengan editor dan visual peta QML di modul QML-nya.
+3. Daftarkan di `CustomPlugin::_createModules()`:
+   ```cpp
+   _profileManager->addModule(new <Misi>Manager());
+   ```
+4. Tambahkan file ke `CMakeLists.txt` (sumber C++ dan modul QML).
+
+Pill status, panel armada, tombol besar, dan tool strip otomatis menampilkan status dan aksi modul baru.
+5. Halaman misinya: tambahkan misi di carousel `src/Shell/HomePage.qml` (`ready: true`) dan arahkan `enterMission()` di `IteragriMainWindow.qml` ke halaman misi itu (bar atas, strip data, dan menu Rencana sendiri).
+
+**Aturan QML (penting, penyebab crash saat ganti drone):** jangan panggil `vehicle.getFact(...)` atau `getFactGroup(...)` dari QML. Fact hasil fungsi itu tidak punya pemilik, jadi garbage collector QML menghapusnya begitu QML melepas referensinya (mis. setelah ganti drone aktif), padahal Fact itu bagian dari objek `Vehicle`. Akibatnya aplikasi *not responding* lalu tertutup. Pakai property (`vehicle.altitudeRelative`, dst.), `controller.getParameterFact(...)` untuk parameter, atau `QGroundControl.corePlugin.vehicleFact(vehicle, "nama")` untuk Fact tanpa property (mis. `flightTime`). Fungsi C++ baru yang mengembalikan objek ke QML harus memberi parent atau memanggil `QQmlEngine::setObjectOwnership(obj, QQmlEngine::CppOwnership)`.
+
+## Setup FC minimum (ArduPilot)
+
+- `SPRAY_ENABLE=1`, `SERVOx_FUNCTION=22` (pompa), `SERVOx_FUNCTION=23` (spinner), `SPRAY_PUMP_RATE`, `SPRAY_PUMP_MIN`, `SPRAY_SPEED_MIN`.
+- Acuan ketinggian *Terrain*: radar bawah (`RNGFNDx_ORIENT=25`) + `WPNAV_RFND_USE=1`.
+- Multi-drone: system ID unik (`MAV_SYSID`, atau `SYSID_THISMAV` sebelum 4.7) dan failsafe GCS aktif.
+- Script Lua agri: `fc/scripts/` (lihat *Script Lua FC + data dummy*).
+- **Cargo:**
+  - Gripper `GRIP_ENABLE=1` dan `GRIP_TYPE` (servo: `SERVOx_FUNCTION=28`).
+  - Winch `WINCH_TYPE` (PWM: `SERVOx_FUNCTION=88`) dan `WINCH_RATE_MAX`.
+  - Untuk *Mendarat & lepas*, pastikan firmware mendukung `NAV_PAYLOAD_PLACE`.
+
+## Status verifikasi
+
+| Bagian | Cara diverifikasi | Hasil |
+|--------|-------------------|-------|
+| Engine rute semprot | 3.069 pengecekan (500 lahan acak; margin, rintangan, coverage, refill, urutan DO_SPRAYER), ASan/UBSan | Lulus |
+| Builder misi cargo | 11.359 pengecekan (3 cara antar, VTOL, validasi, sweep parameter), ASan/UBSan | Lulus |
+| C++ integrasi QGC | Compile `-Wall -Wextra -Wshadow` (g++ 13, clang 18) terhadap header QGC `Stable_V5.1`; output `moc` semua kelas QObject ikut di-compile | Bersih |
+| Halaman shell + komponen QML | Di-render dengan Qt 6.12 (QGC diganti stub): login, Home + carousel, Aircraft, bar atas + strip data (dengan dan tanpa drone), popup pilih drone, tombol gelap, menu Penyemprotan | Tampil benar |
+| Navigasi root window | `IteragriMainWindow.qml` dijalankan dengan stub: login → home → misi → rencana → setting → kembali ke misi → aircraft → home → cargo (tahap berikutnya) → log → akun | Benar |
+| Pilih drone, peringatan System ID sama, status script | Di-render dengan stub (2 drone, 3 koneksi; script jalan / tidak jalan) + uji `DroneUtil.activate` | Benar |
+| Crash saat ganti drone | Direproduksi dengan `FlyDataStrip.qml` asli di Qt 6.12: kode lama membuat Fact waktu terbang drone 1 dihapus GC QML setelah pindah ke drone 2; versi baru (`corePlugin.vehicleFact`) Fact tetap ada. Bar atas + strip data diuji 10× ganti drone (3 drone) | Lulus |
+| Script Lua | `fc/test/test_iteragri_agri.py`: script asli + modul MAVLink ArduPilot di Lua 5.4 dengan mock API ArduPilot (nama fungsi dicek terhadap binding Copter-4.6.3): 78 pengecekan, demo, SITL refill/resume, rintangan, sensor asli, firmware lama tanpa binding mavlink, semua perintah GCS + ACK | Lulus |
+| File QGC yang dioverride | `qmllint` + review diff terhadap upstream (tidak bisa di-render tanpa QGC lengkap) | Bersih |
+| CMake | Harness: semua file ada, 5 modul QML, resource qrc lengkap, `QGC_STABLE_BUILD=ON` | Lulus |
+| Build Windows/Android, jalan di perangkat, script di SITL/FC asli | Belum; perlu dijalankan di GitHub Actions dan SITL Anda | Kirim log jika ada error |
+
+## Batasan yang diketahui
+
+- Zona larangan diperlakukan sebagai *convex hull*-nya (konservatif untuk bentuk cekung).
+- Di lahan cekung, transit antar-sel boleh melintas di luar batas lahan (ketinggian tetap).
+- Zona larangan yang saling tumpang tindih bisa membuat sebagian transit tidak bisa dibelokkan; editor menampilkan peringatan.
+- Jumlah item misi ±25–30 per hektar pada lebar 5 m. Untuk lahan besar, cek kapasitas misi FC (`BRD_SD_MISSION`) atau bagi lahan.
+- Belum ada preset per tanaman/pestisida, pembagian lahan otomatis untuk N drone, atau perimeter pass.
+- Login belum memeriksa akun (belum ada server); captcha hanya tampilan.
+- Indikator VTOL transition dari status utama QGC tidak tampil di bar atas (drone semprot multirotor). Arm/disarm dan health check ada di ikon lonceng.
+- Cargo untuk QuadPlane (`DO_VTOL_TRANSITION`, `NAV_LOITER_TIME` dalam mode VTOL, `NAV_PAYLOAD_PLACE`) perlu dicek di SITL ArduPlane versi yang dipakai.
+- Di layar yang sangat sempit, bar atas dan strip data bisa digeser ke samping (flick).
