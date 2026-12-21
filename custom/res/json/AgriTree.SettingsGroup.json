@@ -1,0 +1,76 @@
+{
+    "version": 1,
+    "fileType": "FactMetaData",
+    "QGC.MetaData.Facts": [
+        {
+            "name": "SprayHeight",
+            "shortDesc": "Tinggi di atas kanopi",
+            "longDesc": "Tinggi drone di atas pucuk kanopi saat menyemprot dan saat pindah antar pohon.",
+            "type": "double",
+            "units": "m",
+            "min": 1.0,
+            "max": 15.0,
+            "decimalPlaces": 1,
+            "default": 2.5,
+            "increment": 0.5
+        },
+        {
+            "name": "TreeHeight",
+            "shortDesc": "Tinggi pohon",
+            "longDesc": "Tinggi pucuk kanopi dari tanah. Dipakai untuk pohon yang ditambah dengan ketuk peta (tanah dianggap setinggi home) atau dengan Track saat drone di darat.",
+            "type": "double",
+            "units": "m",
+            "min": 0.0,
+            "max": 30.0,
+            "decimalPlaces": 1,
+            "default": 8.0,
+            "increment": 0.5
+        },
+        {
+            "name": "DefaultDose",
+            "shortDesc": "Dosis per pohon",
+            "longDesc": "Dosis untuk pohon baru. Tiap pohon bisa diubah sendiri di daftar.",
+            "type": "double",
+            "units": "L",
+            "min": 0.0,
+            "max": 5.0,
+            "decimalPlaces": 2,
+            "default": 0.25,
+            "increment": 0.05
+        },
+        {
+            "name": "HoverFlow",
+            "shortDesc": "Debit saat hover",
+            "longDesc": "Debit pompa saat drone diam di atas pohon (ArduPilot: SPRAY_PUMP_MIN). Lama semprot = dosis / debit. Kalibrasi dengan menampung semprotan selama 1 menit.",
+            "type": "double",
+            "units": "L/mnt",
+            "min": 0.1,
+            "max": 20.0,
+            "decimalPlaces": 1,
+            "default": 2.0,
+            "increment": 0.1
+        },
+        {
+            "name": "TransitSpeed",
+            "shortDesc": "Kecepatan pindah",
+            "type": "double",
+            "units": "m/s",
+            "min": 1.0,
+            "max": 10.0,
+            "decimalPlaces": 1,
+            "default": 4.0,
+            "increment": 0.5
+        },
+        {
+            "name": "TankCapacity",
+            "shortDesc": "Kapasitas tangki",
+            "type": "double",
+            "units": "L",
+            "min": 1.0,
+            "max": 100.0,
+            "decimalPlaces": 1,
+            "default": 10.0,
+            "increment": 1.0
+        }
+    ]
+}
