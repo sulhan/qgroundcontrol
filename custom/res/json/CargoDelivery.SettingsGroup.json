@@ -1,0 +1,106 @@
+{
+    "version":      1,
+    "fileType":     "FactMetaData",
+    "QGC.MetaData.Facts":
+[
+{
+    "name":             "CruiseAlt",
+    "shortDesc":        "Tinggi jelajah",
+    "longDesc":         "Tinggi terbang menuju dan meninggalkan titik antar (di atas home).",
+    "type":             "double",
+    "units":            "m",
+    "min":              5.0,
+    "max":              120.0,
+    "decimalPlaces":    1,
+    "increment":        1.0,
+    "default":          30.0
+},
+{
+    "name":             "CruiseSpeed",
+    "shortDesc":        "Kecepatan jelajah",
+    "longDesc":         "Kecepatan menuju titik antar. 0 = tidak diubah (pakai kecepatan misi). VTOL/fixed-wing: airspeed.",
+    "type":             "double",
+    "units":            "m/s",
+    "min":              0.0,
+    "max":              35.0,
+    "decimalPlaces":    1,
+    "increment":        0.5,
+    "default":          8.0
+},
+{
+    "name":             "Method",
+    "shortDesc":        "Cara antar",
+    "longDesc":         "Mendarat & lepas: NAV_PAYLOAD_PLACE (turun sampai menyentuh tanah lalu gripper membuka). Winch: hover, ulur tali, lepas, gulung. Lepas di udara: hover rendah lalu gripper membuka.",
+    "type":             "uint32",
+    "enumStrings":      "Mendarat & lepas,Turunkan dengan winch,Lepas di udara",
+    "enumValues":       "0,1,2",
+    "default":          1
+},
+{
+    "name":             "HoverAlt",
+    "shortDesc":        "Tinggi hover",
+    "longDesc":         "Tinggi hover di atas titik antar saat menurunkan dengan winch atau melepas di udara.",
+    "type":             "double",
+    "units":            "m",
+    "min":              1.0,
+    "max":              60.0,
+    "decimalPlaces":    1,
+    "increment":        0.5,
+    "default":          12.0
+},
+{
+    "name":             "WinchLength",
+    "shortDesc":        "Panjang tali",
+    "longDesc":         "Panjang tali winch yang diulur sebelum gripper dilepas. Harus lebih pendek dari tinggi hover.",
+    "type":             "double",
+    "units":            "m",
+    "min":              0.5,
+    "max":              50.0,
+    "decimalPlaces":    1,
+    "increment":        0.5,
+    "default":          10.0
+},
+{
+    "name":             "WinchRate",
+    "shortDesc":        "Kecepatan winch",
+    "type":             "double",
+    "units":            "m/s",
+    "min":              0.1,
+    "max":              3.0,
+    "decimalPlaces":    1,
+    "increment":        0.1,
+    "default":          0.5
+},
+{
+    "name":             "ReleaseWait",
+    "shortDesc":        "Tunggu setelah lepas",
+    "longDesc":         "Lama hover setelah perintah lepas, agar muatan benar-benar terlepas.",
+    "type":             "double",
+    "units":            "s",
+    "min":              0.0,
+    "max":              60.0,
+    "decimalPlaces":    0,
+    "increment":        1.0,
+    "default":          3.0
+},
+{
+    "name":             "PlaceMaxDescent",
+    "shortDesc":        "Batas turun",
+    "longDesc":         "Jarak turun maksimum dari tinggi jelajah untuk NAV_PAYLOAD_PLACE. Jika tanah belum terdeteksi, muatan tidak dilepas.",
+    "type":             "double",
+    "units":            "m",
+    "min":              1.0,
+    "max":              150.0,
+    "decimalPlaces":    0,
+    "increment":        1.0,
+    "default":          40.0
+},
+{
+    "name":             "VtolHover",
+    "shortDesc":        "Hover VTOL saat antar",
+    "longDesc":         "Khusus VTOL: transisi ke mode multicopter sebelum turun ke titik antar, kembali ke fixed-wing setelahnya.",
+    "type":             "bool",
+    "default":          true
+}
+]
+}
