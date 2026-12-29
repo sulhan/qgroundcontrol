@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wiring sensor semprot CUAV X7 Pro</title>
+<meta name="claude:search" content="Wiring diagram for an agricultural spraying drone on a CUAV X7 Pro flight controller with ArduPilot: front and downward radar on one CAN bus, a Hall water-flow sensor through a level shifter and a 0/5 V float sensor on the analog port. Diagrams, pin tables, an interface-board parts list and the ArduPilot parameters, in Indonesian.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#070f26);--ink:light-dark(#0b1f4b,#e8ecf6);--soft:light-dark(#5a6684,#9aa6c4);--band:#0b1f4b;--panel:light-dark(#f3f5fa,#0e1a3a);--line:light-dark(#d5dbe8,#243256);--acc:#e0115f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.08;margin:0}
+h2{font-size:clamp(22px,3vw,30px);margin:0 0 12px}
+main>section{max-width:1240px;margin:0 auto;padding:40px 20px 8px}
+p{max-width:70ch}small,.note{color:var(--soft);font-size:14px}
+code{font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:start;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--soft);font-weight:700}
+figure{margin:0}figure svg{display:block;width:100%;height:auto;color:var(--ink)}figure.sm svg{max-width:900px}figcaption{color:var(--soft);font-size:14px;margin-top:8px;max-width:90ch}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header{background:var(--band);color:#fff}
+header .in{max-width:1240px;margin:0 auto;padding:36px 20px 28px}
+header h1{font-size:clamp(32px,5vw,50px)}
+header p{color:#c9d3ec;margin:14px 0 0;font-size:17px}
+header b{color:#fff}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;margin-top:22px}
+.keys div{background:#13295e;border-radius:8px;padding:12px 14px;font-size:15px;color:#c9d3ec}
+.keys strong{display:block;color:#fff;font-family:"Red Hat Display",sans-serif;font-size:18px}
+.keys .hot strong{color:#ff5c93}
+.links{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:18px}
+.links a{color:#c9d3ec;font-size:14px}
+</style>
+<header><div class="in">
+<h1>Wiring sensor semprot<br>CUAV X7 Pro</h1>
+<p><b>Dua radar di satu bus CAN2, dicatu 12 V terpisah.</b> Waterflow masuk M13 lewat penurun level, pelampung 0/5 V masuk port ADC 6,6 V. Satu papan antarmuka kecil (7 komponen) menjaga sinyal 5 V tidak langsung masuk ke pin 3,3 V FC.</p>
+<div class="keys">
+<div class="hot"><strong>Radar depan + bawah → CAN2</strong>MR72 ID sensor 1, NRA24 ID sensor 2. ID harus beda dan bukan 0.</div>
+<div><strong>Waterflow → M13 (GPIO 62)</strong>BATT2 fuel-flow, BATT2_AMP_PERVLT = mL per pulsa.</div>
+<div><strong>Pelampung → ADC 6V6 (pin 18)</strong>Dibaca script agri v1.9, ambang dari menu Kalibrasi.</div>
+</div>
+<nav class="links"><a href="#gambar">Gambar</a><a href="#kabel">Sambungan per kabel</a><a href="#papan">Papan antarmuka</a><a href="#parameter">Parameter</a><a href="#cek">Cek sebelum terbang</a><a href="#uart">Alternatif radar UART</a></nav>
+</div></header>
+
+<main>
+<section id="gambar">
+<h2>Gambar 1. Sambungan ke X7 Pro</h2>
+<figure>
+<svg viewBox="0 0 1320 660" role="img" aria-label="Radar MR72 dan NRA24 dicatu BEC 12 V dan berbagi bus CAN ke port CAN2 X7 Pro; sensor waterflow dan pelampung lewat papan antarmuka ke port ADC dan M13." font-family="Red Hat Text, sans-serif" font-size="12" fill="currentColor">
+<defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="currentColor"/></marker></defs>
+<!-- battery and BEC -->
+<g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="20" y="20" width="210" height="44" rx="6"/><rect x="20" y="110" width="210" height="56" rx="6"/></g>
+<text x="125" y="47" text-anchor="middle" font-weight="700">Baterai drone 12S–14S</text>
+<line x1="125" y1="64" x2="125" y2="110" stroke="#b3261e" stroke-width="2.5"/>
+<text x="133" y="92" font-size="11" fill="#b3261e">+ / −</text>
+<text x="125" y="134" text-anchor="middle" font-weight="700">DC-DC / BEC 12 V</text>
+<text x="125" y="153" text-anchor="middle" font-size="11">≥ 2 A, khusus radar</text>
+<!-- radars -->
+<g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="20" y="210" width="230" height="150" rx="6"/><rect x="20" y="410" width="230" height="150" rx="6"/></g>
+<text x="30" y="232" font-weight="700" font-size="14">Radar depan</text>
+<text x="30" y="251">Nanoradar MR72 · CAN</text>
+<text x="30" y="268" font-size="11">ID sensor 1 · catu 5–32 V</text>
+<text x="30" y="432" font-weight="700" font-size="14">Radar bawah</text>
+<text x="30" y="451">Nanoradar NRA24 · CAN</text>
+<text x="30" y="468" font-size="11">ID sensor 2 · catu 5–20 V</text>
+<g font-size="11" text-anchor="end"><text x="242" y="296">VCC</text><text x="242" y="314">GND</text><text x="242" y="332">CAN_H</text><text x="242" y="350">CAN_L</text><text x="242" y="496">VCC</text><text x="242" y="514">GND</text><text x="242" y="532">CAN_H</text><text x="242" y="550">CAN_L</text></g>
+<!-- 12 V and GND from BEC -->
+<g fill="none" stroke-width="2.5">
+<path d="M230 128H278V492" stroke="#e8710a"/><path d="M250 292H278M250 492H278" stroke="#e8710a"/>
+<path d="M230 150H298V510" stroke="currentColor"/><path d="M250 310H298M250 510H298" stroke="currentColor"/>
+<path d="M298 478H430" stroke="currentColor"/>
+<path d="M250 328H330V600M250 528H330M330 438H430" stroke="#c79a00"/>
+<path d="M250 346H360V600M250 546H360M360 458H430" stroke="#188038"/>
+<path d="M330 600H337M353 600H360" stroke="currentColor" stroke-width="1.5"/>
+</g>
+<rect x="337" y="594" width="16" height="12" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="345" y="624" text-anchor="middle" font-size="11">120 Ω</text>
+<text x="345" y="639" text-anchor="middle" font-size="11">ujung bus</text>
+<g fill="currentColor"><circle cx="278" cy="292" r="3.5"/><circle cx="278" cy="492" r="3.5"/><circle cx="298" cy="310" r="3.5"/><circle cx="298" cy="510" r="3.5"/><circle cx="298" cy="478" r="3.5"/><circle cx="330" cy="328" r="3.5"/><circle cx="330" cy="528" r="3.5"/><circle cx="330" cy="438" r="3.5"/><circle cx="360" cy="346" r="3.5"/><circle cx="360" cy="546" r="3.5"/><circle cx="360" cy="458" r="3.5"/></g>
+<text x="240" y="122" font-size="11" fill="#e8710a">12 V</text>
+<text x="240" y="145" font-size="11">GND</text>
+<text x="392" y="433" font-size="11" text-anchor="middle" fill="#c79a00">CAN_H</text>
+<text x="400" y="453" font-size="11" text-anchor="middle" fill="#188038">CAN_L</text>
+<text x="400" y="473" font-size="11" text-anchor="middle">GND</text>
+<!-- X7 Pro -->
+<rect x="430" y="40" width="350" height="560" rx="10" fill="none" stroke="currentColor" stroke-width="2.5"/>
+<text x="605" y="72" text-anchor="middle" font-weight="700" font-size="19" font-family="Red Hat Display, sans-serif">CUAV X7 Pro</text>
+<text x="605" y="92" text-anchor="middle" font-size="11">firmware ArduPilot CUAV-X7 · 4.5 ke atas</text>
+<text x="605" y="122" text-anchor="middle" font-size="11" opacity=".65">POWER A / C ← PMU baterai</text>
+<g fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"><rect x="430" y="160" width="140" height="56"/><rect x="430" y="520" width="140" height="60"/></g>
+<g opacity=".65"><text x="500" y="182" text-anchor="middle" font-weight="700">CAN1</text><text x="500" y="200" text-anchor="middle" font-size="11">DroneCAN GPS / PMU</text>
+<text x="500" y="542" text-anchor="middle" font-weight="700">TELEM2</text><text x="500" y="560" text-anchor="middle" font-size="11">alternatif UART (gbr. 3)</text></g>
+<rect x="430" y="380" width="140" height="120" fill="none" stroke="#e0115f" stroke-width="2"/>
+<text x="500" y="400" text-anchor="middle" font-weight="700" fill="#e0115f">CAN2</text>
+<g font-size="11"><text x="440" y="422" opacity=".65">1 5V+ (kosong)</text><text x="440" y="442">2 CAN_H</text><text x="440" y="462">3 CAN_L</text><text x="440" y="482">4 GND</text></g>
+<rect x="640" y="160" width="140" height="120" fill="none" stroke="#e0115f" stroke-width="2"/>
+<text x="710" y="180" text-anchor="middle" font-weight="700" fill="#e0115f">ADC</text>
+<g font-size="11" text-anchor="end"><text x="770" y="202">1 5V+</text><text x="770" y="222" opacity=".65">2 ADC 3V3 (kosong)</text><text x="770" y="242">3 ADC 6V6 · pin 18</text><text x="770" y="262">4 GND</text></g>
+<rect x="640" y="330" width="140" height="190" fill="none" stroke="#e0115f" stroke-width="2"/>
+<text x="710" y="350" text-anchor="middle" font-weight="700" fill="#e0115f">Header servo</text>
+<g font-size="11" text-anchor="end"><text x="770" y="374" opacity=".65">M9 · pompa (fungsi 22)</text><text x="770" y="393" opacity=".65">M10 · spinner (fungsi 23)</text><text x="770" y="421" font-weight="700">M13 = GPIO 62</text><text x="770" y="449">S</text><text x="770" y="469" opacity=".65">+ servo rail (kosong)</text><text x="770" y="489">− GND</text></g>
+<!-- interface board -->
+<rect x="880" y="150" width="230" height="380" rx="8" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="7 4"/>
+<text x="995" y="172" text-anchor="middle" font-weight="700" font-size="14">Papan antarmuka</text>
+<text x="995" y="190" text-anchor="middle" font-size="11">skema di gambar 2</text>
+<g font-size="11"><text x="890" y="202">J1 5V</text><text x="890" y="242">J1 FLT</text><text x="890" y="262">J1 GND</text><text x="890" y="449">J2 SIG</text><text x="890" y="489">J2 GND</text></g>
+<g font-size="11" text-anchor="end"><text x="1100" y="259">J3 5V</text><text x="1100" y="276">J3 GND</text><text x="1100" y="293">J3 SIG</text><text x="1100" y="449">J4 5V</text><text x="1100" y="466">J4 GND</text><text x="1100" y="483">J4 OUT</text></g>
+<g font-size="11" text-anchor="middle" opacity=".8"><text x="995" y="340">flow: penurun level</text><text x="995" y="356">5 V → 3,3 V (D1, R1–R3)</text><text x="995" y="380">pelampung: R4 1k seri,</text><text x="995" y="396">R5 47k ke GND</text><text x="995" y="420">C1 100 nF di 5 V</text></g>
+<!-- sensors -->
+<g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1160" y="200" width="150" height="100" rx="6"/><rect x="1160" y="390" width="150" height="100" rx="6"/></g>
+<text x="1235" y="222" text-anchor="middle" font-weight="700" font-size="14">Waterflow</text>
+<text x="1235" y="239" text-anchor="middle" font-size="11">Hall, 3 kabel, 5 V</text>
+<text x="1235" y="412" text-anchor="middle" font-weight="700" font-size="14">Pelampung</text>
+<text x="1235" y="429" text-anchor="middle" font-size="11">output 0 / 5 V</text>
+<g font-size="11"><text x="1168" y="259">+5V</text><text x="1168" y="276">GND</text><text x="1168" y="293">sinyal</text><text x="1168" y="449">VCC</text><text x="1168" y="466">GND</text><text x="1168" y="483">OUT</text></g>
+<g fill="none" stroke-width="2.5">
+<path d="M780 198H880M1110 255H1160M1110 445H1160" stroke="#d93025"/>
+<path d="M780 258H880M780 485H880M1110 272H1160M1110 462H1160" stroke="currentColor"/>
+<path d="M780 238H880M1110 479H1160" stroke="#9334e6"/>
+<path d="M780 445H880M1110 289H1160" stroke="#1a73e8"/>
+</g>
+<g font-size="11" text-anchor="middle"><text x="830" y="192" fill="#d93025">5 V</text><text x="830" y="232" fill="#9334e6">0–5 V</text><text x="830" y="439" fill="#1a73e8">pulsa 0,4 / 3,3 V</text><text x="1135" y="249" fill="#d93025">5 V</text><text x="1135" y="303" fill="#1a73e8">pulsa 5 V</text><text x="1135" y="499" fill="#9334e6">0 / 5 V</text></g>
+<text x="1135" y="560" text-anchor="middle" font-size="11" opacity=".8">5 V sensor dari port ADC,</text>
+<text x="1135" y="575" text-anchor="middle" font-size="11" opacity=".8">bukan dari servo rail</text>
+</svg>
+<figcaption>Kabel 12 V oranye, 5 V merah, GND warna teks, CAN_H kuning, CAN_L hijau. Biru: pulsa waterflow, ungu: sinyal pelampung. Titik bulat berarti tersambung, persilangan tanpa titik tidak tersambung. Pin 1 tiap port JST-GH = 5V+. Port yang dibingkai magenta dipakai, port abu-abu tidak. Urutan pin dari pinout X7 di wiki ArduPilot: cocokkan dengan label carrier board Anda sebelum menyolder.</figcaption>
+</figure>
+</section>
+
+<style>
+.tw{margin-top:8px}
+</style>
+<section id="kabel">
+<h2>Sambungan per kabel</h2>
+<div class="tw"><table class="stack">
+<thead><tr><th>Dari</th><th>Ke</th><th>Fungsi</th><th>Catatan</th></tr></thead>
+<tbody id="wires"></tbody>
+</table></div>
+<p class="note">Warna kabel radar berbeda antar batch dan penjual: ikuti label fungsi di kabel atau manual radar, bukan warnanya.</p>
+</section>
+
+<section id="papan">
+<h2>Gambar 2. Papan antarmuka</h2>
+<p>Pin M13 dan input analog X7 bekerja di 3,3 V, sedangkan sensor bekerja di 5 V. Kanal waterflow memakai penurun level dengan dioda: sensor menarik ke bawah lewat D1 (0,4 V), saat lepas R1 dan R2 menahan sinyal di 3,3 V. Cara ini aman untuk sensor open-collector (NPN) maupun yang mengeluarkan 5 V. Kanal pelampung langsung ke input 6,6 V dengan R4 sebagai pelindung.</p>
+<figure class="sm">
+<svg viewBox="0 0 900 470" role="img" aria-label="Skema papan antarmuka: R1 10k, R2 20k, D1 Schottky dan R3 1k untuk pulsa waterflow ke M13; R4 1k dan R5 47k untuk pelampung ke ADC; C1 100 nF." font-family="Red Hat Text, sans-serif" font-size="12" fill="currentColor">
+<g fill="none" stroke="currentColor" stroke-width="2">
+<path d="M60 170H150M198 170H430M452 170H840"/>
+<rect x="150" y="163" width="48" height="14"/>
+<path d="M300 170V139M300 95V70M290 70H310"/><rect x="293" y="95" width="14" height="44"/>
+<path d="M360 170V195M360 239V262"/><rect x="353" y="195" width="14" height="44"/>
+<path d="M346 262H374M351 268H369M356 274H364"/>
+<path d="M452 158V182"/>
+<path d="M60 350H150M198 350H840"/><rect x="150" y="343" width="48" height="14"/>
+<path d="M300 350V375M300 419V442"/><rect x="293" y="375" width="14" height="44"/>
+<path d="M286 442H314M291 448H309M296 454H304"/>
+<path d="M760 205V232M748 232H772M748 240H772M760 240V268M750 205H770"/>
+<path d="M746 268H774M751 274H769M756 280H764"/>
+</g>
+<polygon points="430,160 430,180 450,170" fill="currentColor"/>
+<g fill="currentColor"><circle cx="300" cy="170" r="4"/><circle cx="360" cy="170" r="4"/><circle cx="300" cy="350" r="4"/></g>
+<g fill="none" stroke="currentColor" stroke-width="2"><circle cx="60" cy="170" r="5"/><circle cx="840" cy="170" r="5"/><circle cx="60" cy="350" r="5"/><circle cx="840" cy="350" r="5"/></g>
+<text x="60" y="120" font-weight="700" fill="#1a73e8">J2 SIG → M13 S (GPIO 62)</text>
+<text x="840" y="120" text-anchor="end" font-weight="700" fill="#1a73e8">J3 SIG ← sinyal waterflow</text>
+<text x="174" y="155" text-anchor="middle">R3 1k</text>
+<text x="300" y="60" text-anchor="middle">+5 V</text>
+<text x="316" y="122">R1 10k</text>
+<text x="376" y="222">R2 20k</text>
+<text x="441" y="138" text-anchor="middle">D1 BAT54 / 1N5819</text>
+<text x="441" y="153" text-anchor="middle" font-size="11">katoda (garis) ke sensor</text>
+<text x="230" y="200" text-anchor="middle" font-size="11">maks 3,3 V</text>
+<text x="60" y="310" font-weight="700" fill="#9334e6">J1 FLT → ADC pin 3 (6V6 · pin 18)</text>
+<text x="840" y="310" text-anchor="end" font-weight="700" fill="#9334e6">J4 OUT ← pelampung 0/5 V</text>
+<text x="174" y="335" text-anchor="middle">R4 1k</text>
+<text x="316" y="402">R5 47k</text>
+<text x="560" y="380" text-anchor="middle" font-size="11">pelampung NPN (open-collector): R5 diganti 10k ke +5 V</text>
+<text x="760" y="195" text-anchor="middle">+5 V</text>
+<text x="780" y="240">C1 100 nF</text>
+<text x="560" y="410" text-anchor="middle" font-size="11">J1 5V, J3 5V, J4 5V = +5 V (ADC pin 1). Semua GND J1–J4 = GND.</text>
+</svg>
+<figcaption>Dengan R1 10 kΩ dan R2 20 kΩ titik sinyal diam di 3,33 V. Saat sensor menarik ke bawah, D1 menghantar dan titik turun ke ±0,4 V. R3 1 kΩ membatasi arus bila pin M13 masih berupa output PWM sebelum SERVO13_FUNCTION = −1 berlaku.</figcaption>
+</figure>
+<div class="tw"><table class="stack">
+<thead><tr><th>Komponen</th><th>Nilai</th><th>Fungsi</th></tr></thead>
+<tbody id="bom"></tbody>
+</table></div>
+</section>
+
+<section id="parameter">
+<h2>Parameter ArduPilot</h2>
+<p>Nilai untuk ArduPilot 4.6. Reboot FC setelah mengubah parameter CAN, RNGFND, PRX, BATT2 dan SERVO13. Parameter yang ditandai "kalibrasi" diisi dari Iteragri: Aircraft → <b>Kalibrasi</b>.</p>
+<div class="tw"><table class="stack">
+<thead><tr><th>Parameter</th><th>Nilai</th><th>Untuk</th></tr></thead>
+<tbody id="params"></tbody>
+</table></div>
+<p class="note">ArduPilot 4.7 memakai satuan meter: RNGFND1_MIN = 0,5, RNGFND1_MAX = 40, RNGFND1_GNDCLR (m) menggantikan MIN_CM, MAX_CM dan GNDCLEAR (cm). Menu Kalibrasi Iteragri memilih nama yang ada di drone.</p>
+</section>
+
+<style>
+ol.steps{padding-inline-start:22px;max-width:80ch}ol.steps li{margin:0 0 10px}
+</style>
+<section id="cek">
+<h2>Cek sebelum terbang</h2>
+<ol class="steps">
+<li><b>Ganti ID sensor radar</b> dengan software Nanoradar (NSM tools + CAN box) sebelum dipasang: MR72 = 1, NRA24 = 2. Pabrik mengirim keduanya dengan ID 0. ArduPilot meneruskan semua frame radar CAN ke kedua driver, jadi ID yang sama atau ID 0 membuat bacaan saling tercampur. Pastikan firmware radar adalah versi CAN untuk ArduPilot (tanyakan ke Nanoradar).</li>
+<li><b>Ukur terminasi CAN</b> saat semua mati: CAN_H ke CAN_L ≈ 60 Ω. Jika ≈ 120 Ω, tambah resistor 120 Ω di ujung bus. Jika ≈ 40 Ω, ada terminasi berlebih.</li>
+<li><b>Ukur port ADC</b> sebelum papan antarmuka dipasang: pin 1 ke pin 4 = 5,0 V.</li>
+<li><b>Isi parameter</b>: muat file <code>X7Pro_sensor_1_dasar.param</code>, reboot, lalu <code>X7Pro_sensor_2_detail.param</code> (folder <code>docs/params</code> di zip Iteragri; ArduPilot 4.7: <code>X7Pro_sensor_2_detail_AP47.param</code>). Pesan <code>FuelFlow: Failed to attach to pin 62</code> berarti SERVO13_FUNCTION belum −1 atau FC belum di-reboot. Pre-arm <code>Battery 2 low voltage failsafe</code> berarti BATT2_LOW_VOLT belum 0.</li>
+<li><b>Kalibrasi</b> di Iteragri: Aircraft → Kalibrasi. Radar bawah (tinggi di darat), radar depan (target pada jarak meteran), waterflow (uji pompa ke gelas ukur), pelampung (kering lalu terendam). Perlu script agri v1.9.</li>
+<li>Bacaan ADC 6V6 di ArduPilot X7 adalah <b>setengah</b> tegangan sebenarnya (board CUAV-X7 sengaja dibiarkan SCALE 1 supaya setup lama tidak berubah). Pelampung 5 V terbaca ±2,5 V. Kalibrasi pelampung memakai angka terbaca, jadi ini tidak perlu dikoreksi.</li>
+</ol>
+</section>
+
+<section id="uart">
+<h2>Gambar 3. Alternatif: radar bawah lewat UART</h2>
+<p>Bila radar bawah versi UART (NRA24 UART atau Ainstein US-D1), sambungkan ke TELEM2. Radar depan MR72 tetap di CAN2 dan tidak perlu ID khusus.</p>
+<figure class="sm">
+<svg viewBox="0 0 900 200" role="img" aria-label="Radar bawah UART: TX radar ke RX TELEM2, RX radar ke TX TELEM2, GND bersama, catu 12 V dari BEC." font-family="Red Hat Text, sans-serif" font-size="12" fill="currentColor">
+<g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="40" y="30" width="230" height="140" rx="6"/></g>
+<rect x="560" y="30" width="220" height="140" fill="none" stroke="#e0115f" stroke-width="2"/>
+<text x="50" y="52" font-weight="700" font-size="14">Radar bawah UART</text>
+<text x="50" y="70" font-size="11">NRA24 UART / US-D1</text>
+<g font-size="11" text-anchor="end"><text x="262" y="79">VCC</text><text x="262" y="99">TX</text><text x="262" y="119">RX</text><text x="262" y="139">GND</text></g>
+<text x="670" y="52" text-anchor="middle" font-weight="700" fill="#e0115f">TELEM2 (SERIAL2)</text>
+<g font-size="11"><text x="570" y="79" opacity=".65">1 5V+ (kosong)</text><text x="570" y="99">2 TX</text><text x="570" y="119">3 RX</text><text x="570" y="139">6 GND</text></g>
+<g fill="none" stroke-width="2.5">
+<path d="M270 75H330" stroke="#e8710a"/>
+<path d="M270 95H380L440 115H560" stroke="#1a73e8"/>
+<path d="M270 115H380L440 95H560" stroke="#9334e6"/>
+<path d="M270 135H560" stroke="currentColor"/>
+</g>
+<text x="336" y="79" font-size="11" fill="#e8710a">12 V dari BEC</text>
+<text x="470" y="128" font-size="11" text-anchor="middle">TX ↔ RX bersilang</text>
+<text x="670" y="190" text-anchor="middle" font-size="11">SERIAL2_PROTOCOL 9 · SERIAL2_BAUD 115 · RNGFND1_TYPE 11 · RNGFND1_ORIENT 25</text>
+</svg>
+<figcaption>Untuk UART, CAN2 hanya berisi MR72: ID sensor 1 tetap boleh, atau biarkan ID 0 dengan PRX1_RECV_ID = 0.</figcaption>
+</figure>
+<p class="note">Sumber: definisi board CUAV-X7 dan driver NRA24, MR72 serta fuel-flow di ArduPilot 4.6.3. Pinout carrier X7 dan nomor pin ADC 18 dari wiki ArduPilot. Daya radar dari protokol MR72 Nanoradar dan manual NRA24.</p>
+</section>
+</main>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rows=(id,data)=>{document.getElementById(id).innerHTML=data.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')};
+rows('wires',[
+['BEC 12 V (+)','VCC MR72 dan VCC NRA24','catu radar','MR72 menarik ±0,5 A bila dicatu 5 V: jangan ambil dari port CAN X7'],
+['BEC GND','GND MR72, GND NRA24, CAN2 pin 4','ground','ground bersama radar–FC wajib'],
+['CAN_H MR72 dan NRA24','CAN2 pin 2','CAN_H','satu bus, pilin dengan CAN_L'],
+['CAN_L MR72 dan NRA24','CAN2 pin 3','CAN_L','500 kbit/s'],
+['CAN2 pin 1 (5V+)','—','—','biarkan kosong'],
+['ADC pin 1 (5V+)','J1 5V','catu sensor','dipakai waterflow + pelampung, ±30 mA'],
+['ADC pin 3 (ADC 6V6)','J1 FLT','sinyal pelampung','ArduPilot pin analog 18'],
+['ADC pin 4 (GND)','J1 GND','ground',''],
+['M13 S','J2 SIG','pulsa waterflow','GPIO 62, SERVO13_FUNCTION = −1'],
+['M13 −','J2 GND','ground','M13 + (servo rail) kosong'],
+['Waterflow +5V, GND, sinyal','J3 5V, J3 GND, J3 SIG','sensor','sinyal masuk penurun level'],
+['Pelampung VCC, GND, OUT','J4 5V, J4 GND, J4 OUT','sensor','output 0/5 V']
+]);
+rows('bom',[
+['R1','10 kΩ ¼ W','pull-up titik sinyal waterflow'],
+['R2','20 kΩ (atau 22 kΩ)','bersama R1 menahan sinyal di 3,3 V'],
+['R3','1 kΩ','seri ke M13, pelindung pin'],
+['D1','Schottky BAT54 atau 1N5819','penurun level, katoda ke sensor'],
+['R4','1 kΩ','seri ke ADC 6V6, pelindung pin'],
+['R5','47 kΩ','pull-down pelampung (NPN: 10 kΩ ke +5 V)'],
+['C1','100 nF','peredam derau catu sensor'],
+['J1','JST-GH 1,25 mm 4 pin','kabel ke port ADC X7'],
+['J2','header servo 3 pin','kabel ke M13 (S dan −)'],
+['J3, J4','3 pin (JST-XH atau sesuai sensor)','ke waterflow dan pelampung']
+]);
+rows('params',[
+['CAN_P2_DRIVER','2','CAN2 memakai driver ke-2'],
+['CAN_D2_PROTOCOL','14','RadarCAN (NanoRadar / Hexsoon)'],
+['CAN_P2_BITRATE','500000','bus radar'],
+['PRX1_TYPE','17','radar depan MR72'],
+['PRX1_RECV_ID','1','ID sensor MR72'],
+['PRX1_ORIENT','0','1 bila radar terpasang terbalik'],
+['PRX1_YAW_CORR','0','koreksi arah bila radar tidak lurus ke depan'],
+['AGR_OBST_M','6','jarak berhenti (m)'],
+['AGR_OBST_ACT','1','rem (BRAKE) di AUTO saat rintangan'],
+['AGR_OBST_FOV','30','radar depan: sudut kiri/kanan yang dihitung (°), script v1.9'],
+['RNGFND1_TYPE','39','radar bawah NRA24 CAN'],
+['RNGFND1_ORIENT','25','menghadap ke bawah'],
+['RNGFND1_RECV_ID','2','ID sensor NRA24'],
+['RNGFND1_MIN_CM / MAX_CM','50 / 4000','jangkauan dipakai'],
+['RNGFND1_GNDCLEAR','kalibrasi','tinggi radar dari tanah (cm)'],
+['SERVO13_FUNCTION','-1','M13 jadi GPIO 62'],
+['BATT2_MONITOR','11','waterflow (fuel flow)'],
+['BATT2_CURR_PIN','62','pin pulsa'],
+['BATT2_AMP_PERVLT','kalibrasi','mL per pulsa = 1000 / (pulsa per liter)'],
+['BATT2_LOW_VOLT / BATT2_CRT_VOLT','0 / 0','wajib 0: monitor flow selalu 1,0 V, default Copter 10,5 V membuat pre-arm gagal'],
+['AGR_FLOW_IDX','2','script membaca BATT2'],
+['AGR_FLT_ADC','18','pelampung di ADC 6V6, script v1.9'],
+['AGR_FLT_PIN','-1','tidak memakai GPIO'],
+['AGR_FLT_THR / AGR_FLT_INV','kalibrasi','ambang (V terbaca) dan arah'],
+['SERVO9_FUNCTION / SERVO10_FUNCTION','22 / 23','pompa / spinner (contoh, sesuaikan)']
+]);
+}
+</script>
+</body>
+</html>
