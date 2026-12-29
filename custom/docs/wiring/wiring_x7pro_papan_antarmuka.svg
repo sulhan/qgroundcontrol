@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" style="color:#0b1f4b;background:#ffffff" viewBox="0 0 900 470" role="img" aria-label="Skema papan antarmuka: R1 10k, R2 20k, D1 Schottky dan R3 1k untuk pulsa waterflow ke M13; R4 1k dan R5 47k untuk pelampung ke ADC; C1 100 nF." font-family="Red Hat Text, sans-serif" font-size="12" fill="currentColor">
+<g fill="none" stroke="currentColor" stroke-width="2">
+<path d="M60 170H150M198 170H430M452 170H840"/>
+<rect x="150" y="163" width="48" height="14"/>
+<path d="M300 170V139M300 95V70M290 70H310"/><rect x="293" y="95" width="14" height="44"/>
+<path d="M360 170V195M360 239V262"/><rect x="353" y="195" width="14" height="44"/>
+<path d="M346 262H374M351 268H369M356 274H364"/>
+<path d="M452 158V182"/>
+<path d="M60 350H150M198 350H840"/><rect x="150" y="343" width="48" height="14"/>
+<path d="M300 350V375M300 419V442"/><rect x="293" y="375" width="14" height="44"/>
+<path d="M286 442H314M291 448H309M296 454H304"/>
+<path d="M760 205V232M748 232H772M748 240H772M760 240V268M750 205H770"/>
+<path d="M746 268H774M751 274H769M756 280H764"/>
+</g>
+<polygon points="430,160 430,180 450,170" fill="currentColor"/>
+<g fill="currentColor"><circle cx="300" cy="170" r="4"/><circle cx="360" cy="170" r="4"/><circle cx="300" cy="350" r="4"/></g>
+<g fill="none" stroke="currentColor" stroke-width="2"><circle cx="60" cy="170" r="5"/><circle cx="840" cy="170" r="5"/><circle cx="60" cy="350" r="5"/><circle cx="840" cy="350" r="5"/></g>
+<text x="60" y="120" font-weight="700" fill="#1a73e8">J2 SIG → M13 S (GPIO 62)</text>
+<text x="840" y="120" text-anchor="end" font-weight="700" fill="#1a73e8">J3 SIG ← sinyal waterflow</text>
+<text x="174" y="155" text-anchor="middle">R3 1k</text>
+<text x="300" y="60" text-anchor="middle">+5 V</text>
+<text x="316" y="122">R1 10k</text>
+<text x="376" y="222">R2 20k</text>
+<text x="441" y="138" text-anchor="middle">D1 BAT54 / 1N5819</text>
+<text x="441" y="153" text-anchor="middle" font-size="11">katoda (garis) ke sensor</text>
+<text x="230" y="200" text-anchor="middle" font-size="11">maks 3,3 V</text>
+<text x="60" y="310" font-weight="700" fill="#9334e6">J1 FLT → ADC pin 3 (6V6 · pin 18)</text>
+<text x="840" y="310" text-anchor="end" font-weight="700" fill="#9334e6">J4 OUT ← pelampung 0/5 V</text>
+<text x="174" y="335" text-anchor="middle">R4 1k</text>
+<text x="316" y="402">R5 47k</text>
+<text x="560" y="380" text-anchor="middle" font-size="11">pelampung NPN (open-collector): R5 diganti 10k ke +5 V</text>
+<text x="760" y="195" text-anchor="middle">+5 V</text>
+<text x="780" y="240">C1 100 nF</text>
+<text x="560" y="410" text-anchor="middle" font-size="11">J1 5V, J3 5V, J4 5V = +5 V (ADC pin 1). Semua GND J1–J4 = GND.</text>
+</svg>

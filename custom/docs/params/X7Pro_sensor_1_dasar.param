@@ -1,0 +1,38 @@
+# Iteragri - sensor semprot CUAV X7 Pro, FILE 1 dari 2 (ArduCopter 4.5 / 4.6 / 4.7)
+# Wiring: docs/WIRING_X7PRO.md (radar depan MR72 + radar bawah NRA24 di CAN2,
+# waterflow di M13 = GPIO 62, pelampung di ADC 6V6 = pin 18).
+#
+# Cara pakai:
+#   1. Salin fc/scripts (iteragri_agri.lua v1.9 + modules/MAVLink) ke APM/scripts di SD card.
+#   2. Muat file ini: Iteragri / QGC > Aircraft > Konfigurasi > Parameters > Tools > Load from file
+#      (atau Mission Planner > Config > Full Parameter List > Load from file), tulis ke FC.
+#   3. REBOOT FC, muat ulang daftar parameter, lalu muat FILE 2.
+#
+# Format Mission Planner (NAMA,NILAI). Baris yang diawali # diabaikan.
+#
+# Catatan sebelum memuat:
+#   - CAN2 dipakai khusus radar (RadarCAN). Jika ada perangkat DroneCAN di CAN2, pindahkan ke CAN1.
+#   - RNGFND1 dipakai radar bawah. Jika RNGFND1 sudah dipakai sensor lain, ganti RNGFND1 di kedua file
+#     ke nomor yang kosong.
+#   - BATT2 dipakai monitor waterflow. Jika BATT2 sudah dipakai power module kedua, ganti semua BATT2_
+#     di kedua file ke BATT3_ dan AGR_FLOW_IDX ke 3.
+#   - SCR_HEAP_SIZE tidak diubah (default X7 200 KB; minimal 100000).
+#   - ID sensor radar harus sudah diganti dengan software Nanoradar: MR72 = 1, NRA24 = 2.
+
+# Scripting (script agri iteragri_agri.lua)
+SCR_ENABLE,1
+
+# CAN2 = bus radar Nanoradar (RadarCAN), 500 kbit/s
+CAN_P2_DRIVER,2
+CAN_P2_BITRATE,500000
+CAN_D2_PROTOCOL,14
+
+# Radar depan MR72 = proximity 1
+PRX1_TYPE,17
+
+# Radar bawah NRA24 CAN = rangefinder 1
+RNGFND1_TYPE,39
+
+# Waterflow: M13 jadi GPIO 62, BATT2 = monitor fuel flow
+SERVO13_FUNCTION,-1
+BATT2_MONITOR,11
