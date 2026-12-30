@@ -1,0 +1,11 @@
+# Gripper servo PWM untuk halaman Cargo (ArduCopter 4.4+).
+# Ganti SERVO10 dengan output kosong di FC Anda. JANGAN output motor.
+# Muat, reboot FC, muat ulang parameter, muat file ini sekali lagi (GRIP_* baru muncul setelah GRIP_ENABLE = 1).
+SERVO10_FUNCTION,28
+GRIP_ENABLE,1
+GRIP_TYPE,1
+GRIP_GRAB,1900
+GRIP_RELEASE,1100
+# netral = posisi kunci, supaya muatan tidak terbuka saat FC baru menyala
+GRIP_NEUTRAL,1900
+GRIP_AUTOCLOSE,0
